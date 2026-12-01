@@ -52,6 +52,7 @@ function D4:CreateUIWhatsNew(tab)
                 else
                     local setting = row.setting
                     row.label:SetText(UI:Text(setting.settingLabel))
+                    row.text:SetWidth(win.contentWidth - 16)
                     row.text:SetText(UI:Text(setting.whatsNew))
                     row.element.height = row.label:GetStringHeight() + 6
                     if setting.whatsNew then row.element.height = row.element.height + row.text:GetStringHeight() + 4 end
@@ -105,6 +106,22 @@ function D4:CreateUIWhatsNew(tab)
         return {control = control, sliderSource = source, element = control.uiElement}
     end
 
+    local function AddDropdownRow(setting)
+        local source, options = setting.frame, setting.setting
+        local control = win:AddDropdown({
+            label = options.label,
+            added = options.added,
+            width = options.width,
+            choices = options.choices,
+            value = source.value,
+            func = function(value)
+                source:SetValue(value)
+                if options.func then options.func(value) end
+            end
+        })
+        return {control = control, dropdownSource = source, element = control.uiElement}
+    end
+
     local function AddRow(setting)
         if setting.whatsNewControl then
             local control = setting.whatsNewControl(win)
@@ -113,6 +130,7 @@ function D4:CreateUIWhatsNew(tab)
 
         if setting.checkbox and setting.setting then return AddCheckboxRow(setting) end
         if setting.frame and setting.frame.slider and setting.setting then return AddSliderRow(setting) end
+        if setting.frame and setting.frame.SetValue and setting.setting and setting.setting.choices then return AddDropdownRow(setting) end
 
         local holder = CreateFrame("Frame", nil, win.content)
         local label = holder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -138,7 +156,19 @@ function D4:CreateUIWhatsNew(tab)
         if #entries == 0 then return end
 
         if not win then
-            win = D4:CreateUIWindow({name = tab.name, title = tab.title, width = 520, height = 500, resizable = false})
+            win = D4:CreateUIWindow({
+                name = tab.name,
+                title = tab.title,
+                width = db.width or 520,
+                height = db.height or 500,
+                minWidth = 460,
+                minHeight = 260,
+                onResize = function(width, height)
+                    db.width = width
+                    db.height = height
+                    notice:RefreshLanguage()
+                end
+            })
             if tab.addLanguageButton then refreshLanguageButton = tab.addLanguageButton(win) end
             local header = win:AddHeader()
             heading = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -147,12 +177,31 @@ function D4:CreateUIWhatsNew(tab)
             local footer = win:AddFooter()
             hideButton = D4:CreateButton(win:GetName() .. "Hide", footer)
             hideButton:SetSize(300, UI.ROW)
-            hideButton:SetPoint("CENTER", footer, "CENTER")
+            hideButton:SetPoint("LEFT", footer, "LEFT", 4, 0)
             hideButton:SetScript("OnClick", function()
-                db.enabled = false
-                if settingsCheckbox then settingsCheckbox:SetChecked(false) end
-                win:Hide()
+                StaticPopupDialogs.D4_HIDEWHATSNEW = StaticPopupDialogs.D4_HIDEWHATSNEW or {
+                    button1 = YES or "Yes",
+                    button2 = NO or "No",
+                    OnAccept = function(_, data) data() end,
+                    timeout = 0,
+                    whileDead = true,
+                    hideOnEscape = true,
+                    preferredIndex = 3
+                }
+
+                StaticPopupDialogs.D4_HIDEWHATSNEW.text = UI:Text("LID_HIDEWHATSNEWCONFIRM")
+                StaticPopup_Show("D4_HIDEWHATSNEW", nil, nil, function()
+                    db.enabled = false
+                    if settingsCheckbox then settingsCheckbox:SetChecked(false) end
+                    win:Hide()
+                end)
             end)
+
+            local okButton = D4:CreateButton(win:GetName() .. "OK", footer)
+            okButton:SetSize(100, UI.ROW)
+            okButton:SetPoint("RIGHT", footer, "RIGHT", -4, 0)
+            okButton:SetText(OKAY or "OK")
+            okButton:SetScript("OnClick", function() win:Hide() end)
         end
 
         for _, row in pairs(rows) do
@@ -188,6 +237,7 @@ function D4:CreateUIWhatsNew(tab)
             row.setting = entry.setting
             if row.source then row.control:SetChecked(row.source:GetChecked()) end
             if row.sliderSource then row.control.slider:SetValue(row.sliderSource.value) end
+            if row.dropdownSource then row.control:SetValue(row.dropdownSource.value) end
             Place(entry.id, row, #categories, parent)
         end
         table.sort(win.elements, function(left, right) return (left.noticeOrder or math.huge) < (right.noticeOrder or math.huge) end)

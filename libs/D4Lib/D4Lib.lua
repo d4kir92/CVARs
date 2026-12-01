@@ -42,37 +42,86 @@ function D4:IsTitanReforged()
     return isTitanReforged
 end
 
+local secretApi = {
+    isSecret = type(_G["issecretvalue"]) == "function" and _G["issecretvalue"] or nil,
+    canAccess = type(_G["canaccessvalue"]) == "function" and _G["canaccessvalue"] or nil,
+}
+
 function D4:IsSecret(value)
-    local isSecret = _G["issecretvalue"]
-    if type(isSecret) ~= "function" then return false end
+    local isSecret = secretApi.isSecret
+    if isSecret == nil or value == nil then return false end
     local ok, secret = pcall(isSecret, value)
     if not ok then return true end
     return secret == true
 end
 
-function D4:CanAccessValue(value)
-    if not D4:IsSecret(value) then return true end
+function D4:HasSecretApi()
+    return secretApi.isSecret ~= nil
+end
 
-    local canAccess = _G["canaccessvalue"]
-    if type(canAccess) ~= "function" then return false end
-    local ok, accessible = pcall(canAccess, value)
-    return ok and accessible == true
+function D4:AnySecret(...)
+    local isSecret = secretApi.isSecret
+    if isSecret == nil then return false end
+    for i = 1, select("#", ...) do
+        local value = select(i, ...)
+        if value ~= nil then
+            local ok, secret = pcall(isSecret, value)
+            if not ok or secret == true then return true end
+        end
+    end
+
+    return false
+end
+
+function D4:CanAccessValue(value)
+    local isSecret = secretApi.isSecret
+    if isSecret == nil or value == nil then return true end
+    local ok, secret = pcall(isSecret, value)
+    if ok and secret ~= true then return true end
+
+    local canAccess = secretApi.canAccess
+    if canAccess == nil then return false end
+    local okAccess, accessible = pcall(canAccess, value)
+    return okAccess and accessible == true
 end
 
 function D4:CanAccessValues(...)
+    local isSecret = secretApi.isSecret
+    if isSecret == nil then return true end
+    local canAccess = secretApi.canAccess
     for i = 1, select("#", ...) do
-        if not D4:CanAccessValue(select(i, ...)) then return false end
+        local value = select(i, ...)
+        if value ~= nil then
+            local ok, secret = pcall(isSecret, value)
+            if not ok or secret == true then
+                if canAccess == nil then return false end
+                local okAccess, accessible = pcall(canAccess, value)
+                if not okAccess or accessible ~= true then return false end
+            end
+        end
     end
 
     return true
 end
 
+D4.playerCharKeyCache = {}
 function D4:GetPlayerCharacterKey()
+    local cache = self.playerCharKeyCache
+    if cache.key then return cache.key, cache.name, cache.realm end
+    local now = GetTime()
+    if cache.failedAt and now - cache.failedAt < (isForever and 5 or 0.5) then return end
+
     local getName = UnitNameUnmodified or UnitName
     local name, surname = getName("player")
-    if not self:CanAccessValues(name, surname) or not name or name == "" or name == UNKNOWNOBJECT then return end
+    if not self:CanAccessValues(name, surname) or not name or name == "" or name == UNKNOWNOBJECT then
+        cache.failedAt = now
+        return
+    end
     if self:IsForever() and not name:find(" ", 1, true) then
-        if not surname or surname == "" then return end
+        if not surname or surname == "" then
+            cache.failedAt = now
+            return
+        end
         name = name .. " " .. surname
     end
 
@@ -80,9 +129,18 @@ function D4:GetPlayerCharacterKey()
     if not self:CanAccessValue(realm) or not realm or realm == "" then
         realm = GetRealmName and GetRealmName()
     end
-    if not self:CanAccessValue(realm) or not realm or realm == "" then return end
+    if not self:CanAccessValue(realm) or not realm or realm == "" then
+        cache.failedAt = now
+        return
+    end
 
-    return name .. "-" .. realm, name, realm
+    local key = name .. "-" .. realm
+    cache.key = key
+    cache.name = name
+    cache.realm = realm
+    cache.failedAt = nil
+
+    return key, name, realm
 end
 
 D4.oldWow = D4.oldWow or false
@@ -513,15 +571,24 @@ end
 
 D4:After(2, function()
     local chatChannels = {}
-    for i, v in pairs(_G) do
-        if string.find(i, "CHAT_MSG_", 1, true) and not tContains(chatChannels, i) then tinsert(chatChannels, i) end
+    if type(ChatTypeGroup) == "table" then
+        for _, events in pairs(ChatTypeGroup) do
+            if type(events) == "table" then
+                for _, event in pairs(events) do
+                    if type(event) == "string" and string.find(event, "CHAT_MSG_", 1, true) == 1 then chatChannels[event] = true end
+                end
+            end
+        end
+    else
+        for i in pairs(_G) do
+            if type(i) == "string" and string.find(i, "CHAT_MSG_", 1, true) then chatChannels[i] = true end
+        end
     end
 
-    for id, channelName in pairs(chatChannels) do
+    chatChannels["CHAT_MSG_CHANNEL"] = true
+    for channelName in pairs(chatChannels) do
         ChatFrame_AddMessageEventFilter(channelName, FixIconChat)
     end
-
-    ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL", FixIconChat)
 end, "D4 1")
 
 if D4:GetWoWBuild() == "CLASSIC" then
@@ -1256,27 +1323,41 @@ function D4:GetHeroSpecId()
     return heroSpecID
 end
 
+local frameNameParts = {}
 function D4:GetFrameByName(name)
     local frame = _G[name]
     if type(frame) == "table" then return frame end
-    if name:find("%.") then
-        local parts = {strsplit(".", name)}
-        frame = _G[parts[1]]
-        for i = 2, #parts do
-            if type(frame) ~= "table" then return nil end
-            frame = frame[parts[i]]
+    local parts = frameNameParts[name]
+    if parts == nil then
+        parts = false
+        if name:find(".", 1, true) then
+            parts = {strsplit(".", name)}
+        else
+            local baseName, index = name:match("([^%[]+)%[(%d+)%]")
+            index = tonumber(index)
+            if baseName and index then
+                parts = {
+                    ["base"] = baseName,
+                    ["index"] = index
+                }
+            end
         end
-        return type(frame) == "table" and frame or nil
+
+        frameNameParts[name] = parts
     end
 
-    local baseName, index = name:match("([^%[]+)%[(%d+)%]")
-    if baseName and index and index ~= nil then
-        if type(index) == "string" then index = tonumber(index) end
-        if type(index) ~= "number" then return nil end
-        local f = _G[baseName]
-        return f and select(index, f:GetRegions()) or nil
+    if not parts then return nil end
+    if parts.index then
+        local f = _G[parts.base]
+        return f and select(parts.index, f:GetRegions()) or nil
     end
-    return nil
+
+    frame = _G[parts[1]]
+    for i = 2, #parts do
+        if type(frame) ~= "table" then return nil end
+        frame = frame[parts[i]]
+    end
+    return type(frame) == "table" and frame or nil
 end
 
 local f = CreateFrame("Frame")
