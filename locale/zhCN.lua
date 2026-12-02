@@ -1,5 +1,6 @@
 -- zhCN Simplified Chinese
 local _, CVARs = ...
+CVARs:AddTrans("zhCN", "LID_ALLNAMEPLATES", "所有姓名板")
 CVARs:AddTrans("zhCN", "LID_ActionButtonUseKeyDown", "ActionButtonUseKeyDown")
 CVARs:AddTrans("zhCN", "LID_CVARs", "CVARs")
 CVARs:AddTrans("zhCN", "LID_FALSE", "假")
@@ -44,6 +45,7 @@ CVARs:AddTrans("zhCN", "LID_nameplateOverlapH", "姓名板水平重叠 %s")
 CVARs:AddTrans("zhCN", "LID_nameplateOverlapV", "姓名板垂直重叠 %s")
 CVARs:AddTrans("zhCN", "LID_nameplateShowEnemies", "显示敌对姓名板")
 CVARs:AddTrans("zhCN", "LID_nameplateShowFriendlyNpcs", "显示友好NPC姓名板")
+CVARs:AddTrans("zhCN", "LID_nameplateShowFriendlyPlayers", "显示友方玩家姓名板")
 CVARs:AddTrans("zhCN", "LID_nameplateShowFriends", "显示友好姓名板")
 CVARs:AddTrans("zhCN", "LID_needmorecvars", "需要更多CVARs?加入Discord")
 CVARs:AddTrans("zhCN", "LID_showInGameNavigation", "显示游戏内任务导航")

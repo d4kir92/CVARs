@@ -45,7 +45,26 @@ end
 
 CVARs.OptionalCVars = {
 	showInGameNavigation = true,
+	nameplateShowFriends = true,
+	nameplateShowFriendlyPlayers = true,
 }
+
+CVARs.VirtualCVars = {
+	ALLNAMEPLATES = {"nameplateShowEnemies", "nameplateShowFriendlyPlayers", "nameplateShowFriends", "nameplateShowFriendlyNpcs"},
+}
+
+function CVARs:SetCVarValue(name, val)
+	local members = CVARs.VirtualCVars[name]
+	if members == nil then
+		SetCVar(name, val)
+
+		return
+	end
+
+	for _, member in ipairs(members) do
+		if GetCVar(member) ~= nil then SetCVar(member, val) end
+	end
+end
 
 function CVARs:IsCVarAvailable(name)
 	if CVARs.CVarGroups[name] ~= "HDR" and not CVARs.OptionalCVars[name] then return true end
@@ -141,10 +160,12 @@ function CVARs:OnInitialize(event, ...)
 			CVARs:AddCVar("xpBarText", 1, 1, "GAME") -- Show XP Text
 			CVARs:AddCVar("showTargetCastbar", 1, 1, "GAME") -- Show Target Castbar
 			CVARs:AddCVar("windowResizeLock", 0, 0, "GRAPHICS") -- Game Window Mode Resize Lock
+			CVARs:AddCVar("ALLNAMEPLATES", 0, 1, "GAME", "NAMEPLATES")
 			CVARs:AddCVar("nameplateMotion", 1, 1, "GAME", "NAMEPLATES") -- Nameplate stacking
 			CVARs:AddCVar("nameplateShowEnemies", 0, 0, "GAME", "NAMEPLATES") -- Show Nameplates: Enemies
 			CVARs:AddCVar("nameplateShowFriends", 0, 0, "GAME", "NAMEPLATES") -- Show Nameplates: Friends
 			CVARs:AddCVar("nameplateShowFriendlyNpcs", 0, 0, "GAME", "NAMEPLATES") -- Show Nameplates: Friendly Npcs
+			CVARs:AddCVar("nameplateShowFriendlyPlayers", 0, 0, "GAME", "NAMEPLATES")
 			CVARs:AddCVar("ActionButtonUseKeyDown", 0, 1, "GAME")
 			CVARs:AddCVar("ResampleAlwaysSharpen", 1, 1, "GRAPHICS")
 			CVARs:AddCVar("cameraReduceUnexpectedMovement", 0, 1, "GAME")
@@ -177,12 +198,16 @@ function CVARs:OnInitialize(event, ...)
 			--[[SETTING CVARS]]
 			for name, val in pairs(CVTAB["Default"]["CVARSDB"]) do
 				local enabled = CVTAB["Default"]["SETCVARS"][name]
-				if enabled and CVARs:IsCVarAvailable(name) and (CVARs.CVarGroups[name] ~= "HDR" or enabled == 1) then SetCVar(name, val) end
+				if enabled == 1 and not CVARs.VirtualCVars[name] and CVARs:IsCVarAvailable(name) then SetCVar(name, val) end
+			end
+
+			for name in pairs(CVARs.VirtualCVars) do
+				if CVTAB["Default"]["SETCVARS"][name] == 1 then CVARs:SetCVarValue(name, CVTAB["Default"]["CVARSDB"][name]) end
 			end
 
 			for name, val in pairs(CVTAB["Default"]["CVARSDBSLIDER"]) do
 				local enabled = CVTAB["Default"]["SETCVARSSLIDER"][name]
-				if enabled and CVARs:IsCVarAvailable(name) and (CVARs.CVarGroups[name] ~= "HDR" or enabled == 1) then SetCVar(name, val) end
+				if enabled == 1 and CVARs:IsCVarAvailable(name) then SetCVar(name, val) end
 			end
 
 			CVARs:UpdateQuestSparkle()

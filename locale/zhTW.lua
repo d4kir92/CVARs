@@ -1,5 +1,6 @@
 -- zhTW Traditional Chinese
 local _, CVARs = ...
+CVARs:AddTrans("zhTW", "LID_ALLNAMEPLATES", "所有姓名板")
 CVARs:AddTrans("zhTW", "LID_ActionButtonUseKeyDown", "ActionButtonUseKeyDown")
 CVARs:AddTrans("zhTW", "LID_CVARs", "CVARs")
 CVARs:AddTrans("zhTW", "LID_FALSE", "假")
@@ -44,6 +45,7 @@ CVARs:AddTrans("zhTW", "LID_nameplateOverlapH", "姓名板水平重疊 %s")
 CVARs:AddTrans("zhTW", "LID_nameplateOverlapV", "姓名板垂直重疊 %s")
 CVARs:AddTrans("zhTW", "LID_nameplateShowEnemies", "顯示敵對姓名板")
 CVARs:AddTrans("zhTW", "LID_nameplateShowFriendlyNpcs", "顯示友好NPC姓名板")
+CVARs:AddTrans("zhTW", "LID_nameplateShowFriendlyPlayers", "顯示友方玩家姓名板")
 CVARs:AddTrans("zhTW", "LID_nameplateShowFriends", "顯示友好姓名板")
 CVARs:AddTrans("zhTW", "LID_needmorecvars", "需要更多CVARs?加入Discord")
 CVARs:AddTrans("zhTW", "LID_showInGameNavigation", "顯示遊戲內任務導航")

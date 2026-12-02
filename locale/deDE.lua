@@ -1,5 +1,6 @@
 -- deDE German Deutsch
 local _, CVARs = ...
+CVARs:AddTrans("deDE", "LID_ALLNAMEPLATES", "Alle Namensplaketten")
 CVARs:AddTrans("deDE", "LID_ActionButtonUseKeyDown", "ActionButtonUseKeyDown")
 CVARs:AddTrans("deDE", "LID_CVARs", "CVARs")
 CVARs:AddTrans("deDE", "LID_FALSE", "falsch")
@@ -44,6 +45,7 @@ CVARs:AddTrans("deDE", "LID_nameplateOverlapH", "Namensplaketten Überlappen Hor
 CVARs:AddTrans("deDE", "LID_nameplateOverlapV", "Namensplaketten Überlappen Vertikal %s")
 CVARs:AddTrans("deDE", "LID_nameplateShowEnemies", "Gegner-Namensplaketten anzeigen")
 CVARs:AddTrans("deDE", "LID_nameplateShowFriendlyNpcs", "Freundliche Npc-Namensplaketten anzeigen")
+CVARs:AddTrans("deDE", "LID_nameplateShowFriendlyPlayers", "Namensplaketten verbündeter Spieler anzeigen")
 CVARs:AddTrans("deDE", "LID_nameplateShowFriends", "Freund-Namensplaketten anzeigen")
 CVARs:AddTrans("deDE", "LID_needmorecvars", "Need more CVARs? Join the Discord")
 CVARs:AddTrans("deDE", "LID_showInGameNavigation", "Quest-Navigation im Spiel anzeigen")

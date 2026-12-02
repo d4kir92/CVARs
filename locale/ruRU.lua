@@ -1,5 +1,6 @@
 -- ruRU Russian
 local _, CVARs = ...
+CVARs:AddTrans("ruRU", "LID_ALLNAMEPLATES", "Все индикаторы здоровья")
 CVARs:AddTrans("ruRU", "LID_ActionButtonUseKeyDown", "ActionButtonUseKeyDown")
 CVARs:AddTrans("ruRU", "LID_CVARs", "CVARs")
 CVARs:AddTrans("ruRU", "LID_FALSE", "ложь")
@@ -44,6 +45,7 @@ CVARs:AddTrans("ruRU", "LID_nameplateOverlapH", "Наложение индика
 CVARs:AddTrans("ruRU", "LID_nameplateOverlapV", "Наложение индикаторов здоровья по вертикали %s")
 CVARs:AddTrans("ruRU", "LID_nameplateShowEnemies", "Показывать индикаторы здоровья врагов")
 CVARs:AddTrans("ruRU", "LID_nameplateShowFriendlyNpcs", "Показывать индикаторы здоровья дружественных NPC")
+CVARs:AddTrans("ruRU", "LID_nameplateShowFriendlyPlayers", "Показывать индикаторы здоровья дружественных игроков")
 CVARs:AddTrans("ruRU", "LID_nameplateShowFriends", "Показывать индикаторы здоровья друзей")
 CVARs:AddTrans("ruRU", "LID_needmorecvars", "Нужны ещё CVAR'ы? Присоединяйтесь к Discord.")
 CVARs:AddTrans("ruRU", "LID_showInGameNavigation", "Показывать навигацию к заданиям в игре")

@@ -1,5 +1,6 @@
 -- esES Spanish
 local _, CVARs = ...
+CVARs:AddTrans("esES", "LID_ALLNAMEPLATES", "Todas las placas de nombre")
 CVARs:AddTrans("esES", "LID_ActionButtonUseKeyDown", "ActionButtonUseKeyDown")
 CVARs:AddTrans("esES", "LID_CVARs", "CVARs")
 CVARs:AddTrans("esES", "LID_FALSE", "falso")
@@ -44,6 +45,7 @@ CVARs:AddTrans("esES", "LID_nameplateOverlapH", "Superposición horizontal de pl
 CVARs:AddTrans("esES", "LID_nameplateOverlapV", "Superposición vertical de placas de nombre %s")
 CVARs:AddTrans("esES", "LID_nameplateShowEnemies", "Mostrar placas de nombre enemigas")
 CVARs:AddTrans("esES", "LID_nameplateShowFriendlyNpcs", "Mostrar placas de nombre de PNJ amistosos")
+CVARs:AddTrans("esES", "LID_nameplateShowFriendlyPlayers", "Mostrar placas de nombre de jugadores amistosos")
 CVARs:AddTrans("esES", "LID_nameplateShowFriends", "Mostrar placas de nombre de amigos")
 CVARs:AddTrans("esES", "LID_needmorecvars", "¿Necesitas más CVARs? Únete al Discord")
 CVARs:AddTrans("esES", "LID_showInGameNavigation", "Mostrar navegación de misiones en el juego")

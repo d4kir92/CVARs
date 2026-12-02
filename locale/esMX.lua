@@ -1,5 +1,6 @@
 -- esMX Mexican Spanish
 local _, CVARs = ...
+CVARs:AddTrans("esMX", "LID_ALLNAMEPLATES", "Todas las placas de nombre")
 CVARs:AddTrans("esMX", "LID_ActionButtonUseKeyDown", "ActionButtonUseKeyDown")
 CVARs:AddTrans("esMX", "LID_CVARs", "CVARs")
 CVARs:AddTrans("esMX", "LID_FALSE", "falso")
@@ -44,6 +45,7 @@ CVARs:AddTrans("esMX", "LID_nameplateOverlapH", "Superposición horizontal de pl
 CVARs:AddTrans("esMX", "LID_nameplateOverlapV", "Superposición vertical de placas de nombre %s")
 CVARs:AddTrans("esMX", "LID_nameplateShowEnemies", "Mostrar placas de nombre enemigas")
 CVARs:AddTrans("esMX", "LID_nameplateShowFriendlyNpcs", "Mostrar placas de nombre de PNJ amistosos")
+CVARs:AddTrans("esMX", "LID_nameplateShowFriendlyPlayers", "Mostrar placas de nombre de jugadores amistosos")
 CVARs:AddTrans("esMX", "LID_nameplateShowFriends", "Mostrar placas de nombre de amigos")
 CVARs:AddTrans("esMX", "LID_needmorecvars", "¿Necesitas más CVARs? Únete al Discord")
 CVARs:AddTrans("esMX", "LID_showInGameNavigation", "Mostrar navegación de misiones en el juego")

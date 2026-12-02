@@ -1,5 +1,6 @@
 -- ptBR Brazilian Portuguese
 local _, CVARs = ...
+CVARs:AddTrans("ptBR", "LID_ALLNAMEPLATES", "Todas as placas de nome")
 CVARs:AddTrans("ptBR", "LID_ActionButtonUseKeyDown", "ActionButtonUseKeyDown")
 CVARs:AddTrans("ptBR", "LID_CVARs", "CVARs")
 CVARs:AddTrans("ptBR", "LID_FALSE", "falso")
@@ -44,6 +45,7 @@ CVARs:AddTrans("ptBR", "LID_nameplateOverlapH", "Sobreposição horizontal de pl
 CVARs:AddTrans("ptBR", "LID_nameplateOverlapV", "Sobreposição vertical de placas de nome %s")
 CVARs:AddTrans("ptBR", "LID_nameplateShowEnemies", "Mostrar placas de nome inimigas")
 CVARs:AddTrans("ptBR", "LID_nameplateShowFriendlyNpcs", "Mostrar placas de nome de NPCs amigáveis")
+CVARs:AddTrans("ptBR", "LID_nameplateShowFriendlyPlayers", "Mostrar placas de nome de jogadores amigáveis")
 CVARs:AddTrans("ptBR", "LID_nameplateShowFriends", "Mostrar placas de nome de amigos")
 CVARs:AddTrans("ptBR", "LID_needmorecvars", "Precisa de mais CVARs? Junte-se ao Discord")
 CVARs:AddTrans("ptBR", "LID_showInGameNavigation", "Mostrar navegação de missões no jogo")

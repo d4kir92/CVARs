@@ -1,5 +1,6 @@
 -- enUS English
 local _, CVARs = ...
+CVARs:AddTrans("enUS", "LID_ALLNAMEPLATES", "All Nameplates")
 CVARs:AddTrans("enUS", "LID_ActionButtonUseKeyDown", "ActionButtonUseKeyDown")
 CVARs:AddTrans("enUS", "LID_CVARs", "CVARs")
 CVARs:AddTrans("enUS", "LID_FALSE", "false")
@@ -44,6 +45,7 @@ CVARs:AddTrans("enUS", "LID_nameplateOverlapH", "Nameplate Overlap Horizontal %s
 CVARs:AddTrans("enUS", "LID_nameplateOverlapV", "Nameplate Overlap Vertical %s")
 CVARs:AddTrans("enUS", "LID_nameplateShowEnemies", "Show Enemy Nameplates")
 CVARs:AddTrans("enUS", "LID_nameplateShowFriendlyNpcs", "Show Friendly Npc Nameplates")
+CVARs:AddTrans("enUS", "LID_nameplateShowFriendlyPlayers", "Show Friendly Player Nameplates")
 CVARs:AddTrans("enUS", "LID_nameplateShowFriends", "Show Friend Nameplates")
 CVARs:AddTrans("enUS", "LID_needmorecvars", "Need more CVARs? Join the Discord")
 CVARs:AddTrans("enUS", "LID_showInGameNavigation", "Show In-Game Quest Navigation")

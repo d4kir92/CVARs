@@ -1,5 +1,6 @@
 -- frFR French
 local _, CVARs = ...
+CVARs:AddTrans("frFR", "LID_ALLNAMEPLATES", "Toutes les plaques de nom")
 CVARs:AddTrans("frFR", "LID_ActionButtonUseKeyDown", "ActionButtonUseKeyDown")
 CVARs:AddTrans("frFR", "LID_CVARs", "CVARs")
 CVARs:AddTrans("frFR", "LID_FALSE", "faux")
@@ -44,6 +45,7 @@ CVARs:AddTrans("frFR", "LID_nameplateOverlapH", "Chevauchement horizontal des pl
 CVARs:AddTrans("frFR", "LID_nameplateOverlapV", "Chevauchement vertical des plaques de nom %s")
 CVARs:AddTrans("frFR", "LID_nameplateShowEnemies", "Afficher les plaques de nom ennemies")
 CVARs:AddTrans("frFR", "LID_nameplateShowFriendlyNpcs", "Afficher les plaques de nom des PNJ amicaux")
+CVARs:AddTrans("frFR", "LID_nameplateShowFriendlyPlayers", "Afficher les plaques de nom des joueurs amicaux")
 CVARs:AddTrans("frFR", "LID_nameplateShowFriends", "Afficher les plaques de nom amies")
 CVARs:AddTrans("frFR", "LID_needmorecvars", "Besoin de plus de CVARs ? Rejoignez le Discord")
 CVARs:AddTrans("frFR", "LID_showInGameNavigation", "Afficher la navigation de quête en jeu")

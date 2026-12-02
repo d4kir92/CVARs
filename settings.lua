@@ -48,7 +48,7 @@ end
 function CVARs:CVARMsg(name)
     local set = CVTAB["Default"]["SETCVARS"][name]
     local val = CVTAB["Default"]["CVARSDB"][name]
-    SetCVar(name, val)
+    CVARs:SetCVarValue(name, val)
     Msg(name, set, ValueText(val == 1))
 end
 

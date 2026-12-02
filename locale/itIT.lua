@@ -1,5 +1,6 @@
 -- itIT Italien
 local _, CVARs = ...
+CVARs:AddTrans("itIT", "LID_ALLNAMEPLATES", "Tutte le targhette nome")
 CVARs:AddTrans("itIT", "LID_ActionButtonUseKeyDown", "ActionButtonUseKeyDown")
 CVARs:AddTrans("itIT", "LID_CVARs", "CVARs")
 CVARs:AddTrans("itIT", "LID_FALSE", "falso")
@@ -44,6 +45,7 @@ CVARs:AddTrans("itIT", "LID_nameplateOverlapH", "Sovrapposizione orizzontale tar
 CVARs:AddTrans("itIT", "LID_nameplateOverlapV", "Sovrapposizione verticale targhette nome %s")
 CVARs:AddTrans("itIT", "LID_nameplateShowEnemies", "Mostra targhette nome nemiche")
 CVARs:AddTrans("itIT", "LID_nameplateShowFriendlyNpcs", "Mostra targhette nome PNG amichevoli")
+CVARs:AddTrans("itIT", "LID_nameplateShowFriendlyPlayers", "Mostra targhette nome giocatori amichevoli")
 CVARs:AddTrans("itIT", "LID_nameplateShowFriends", "Mostra targhette nome amiche")
 CVARs:AddTrans("itIT", "LID_needmorecvars", "Servono più CVARs? Unisciti al Discord")
 CVARs:AddTrans("itIT", "LID_showInGameNavigation", "Mostra navigazione missioni nel gioco")

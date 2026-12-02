@@ -1,5 +1,6 @@
 -- koKR Korean
 local _, CVARs = ...
+CVARs:AddTrans("koKR", "LID_ALLNAMEPLATES", "모든 이름표")
 CVARs:AddTrans("koKR", "LID_ActionButtonUseKeyDown", "ActionButtonUseKeyDown")
 CVARs:AddTrans("koKR", "LID_CVARs", "CVARs")
 CVARs:AddTrans("koKR", "LID_FALSE", "거짓")
@@ -44,6 +45,7 @@ CVARs:AddTrans("koKR", "LID_nameplateOverlapH", "이름표 가로 겹침 %s")
 CVARs:AddTrans("koKR", "LID_nameplateOverlapV", "이름표 세로 겹침 %s")
 CVARs:AddTrans("koKR", "LID_nameplateShowEnemies", "적 이름표 표시")
 CVARs:AddTrans("koKR", "LID_nameplateShowFriendlyNpcs", "우호적 NPC 이름표 표시")
+CVARs:AddTrans("koKR", "LID_nameplateShowFriendlyPlayers", "우호적 플레이어 이름표 표시")
 CVARs:AddTrans("koKR", "LID_nameplateShowFriends", "아군 이름표 표시")
 CVARs:AddTrans("koKR", "LID_needmorecvars", "더 많은 CVARs가 필요하신가요? 디스코드에 참여하세요")
 CVARs:AddTrans("koKR", "LID_showInGameNavigation", "게임 내 퀘스트 길안내 표시")

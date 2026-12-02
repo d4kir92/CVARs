@@ -95,8 +95,46 @@ function UI.WindowMixin:ScrollToOffset(offset)
     end
 end
 
+function UI.WindowMixin:GetActivePage()
+    return self.activePage
+end
+
+function UI.WindowMixin:SelectPage(target)
+    local element = target
+    if type(target) == "string" then
+        element = nil
+        for _, entry in ipairs(self.elements) do
+            if entry.isCategory and entry.key == target then
+                element = entry
+                break
+            end
+        end
+    elseif type(target) == "table" and target.element ~= nil then
+        element = target.element
+    end
+
+    if element == nil then return false end
+    if self.searching and self.search and self.search.SetText then
+        self.search:SetText("")
+        self.search:ClearFocus()
+    end
+
+    self:SelectNavElement(element)
+
+    return true
+end
+
 function UI.WindowMixin:SelectNavElement(element)
     if element == nil then return end
+    if self.pages then
+        local root = UI:GetRootCategory(element)
+        if root ~= nil then self.activePage = root end
+        if self.searching and self.search and self.search.SetText then
+            self.search:SetText("")
+            self.search:ClearFocus()
+        end
+    end
+
     local parent = element
     while parent do
         if parent.collapsed then
@@ -109,7 +147,8 @@ function UI.WindowMixin:SelectNavElement(element)
     end
 
     self:Layout()
-    self:ScrollToOffset((element.offsetY or 0) - UI.PADDING)
+    local targetOffset = (self.pages and element == self.activePage) and 0 or ((element.offsetY or 0) - UI.PADDING)
+    self:ScrollToOffset(targetOffset)
     self.navSelected = element
     self:UpdateNavSelection(true)
 end
@@ -118,7 +157,11 @@ function UI.WindowMixin:UpdateNavSelection(keep)
     local nav = self.nav
     if nav == nil then return end
     local selected = keep and self.navSelected or nil
-    if selected == nil then
+    if self.pages and not self.searching then
+        if selected == nil or UI:GetRootCategory(selected) ~= self.activePage then
+            selected = self.activePage
+        end
+    elseif selected == nil then
         local offset = self:GetScrollOffset() + UI.PADDING + 2
         for i = 1, nav.count or 0 do
             local element = nav.buttons[i].element
@@ -186,6 +229,13 @@ function UI.WindowMixin:RefreshNav()
             btn.Label:SetPoint("RIGHT", btn, "RIGHT", -14, 0)
             btn.NewDot:SetShown(hasNew[element] == true)
             btn.Label:SetText(element.frame.Label and element.frame.Label:GetText() or "")
+            if element.hasModuleToggle and element.moduleEnabled == false then
+                btn.Label:SetTextColor(0.5, 0.5, 0.5)
+            elseif element.level == 1 then
+                btn.Label:SetTextColor(1, 0.82, 0)
+            else
+                btn.Label:SetTextColor(1, 1, 1)
+            end
             btn:ClearAllPoints()
             btn:SetPoint("TOPLEFT", nav, "TOPLEFT", 0, -(index - 1) * NAV_ROW + (nav.offset or 0))
             btn:SetPoint("RIGHT", nav, "RIGHT", -3, 0)
