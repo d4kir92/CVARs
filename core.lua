@@ -55,17 +55,62 @@ CVARs.VirtualCVars = {
 	ALLNAMEPLATES = {"nameplateShowEnemies", "nameplateShowFriendlyPlayers", "nameplateShowFriends", "nameplateShowFriendlyNpcs"},
 }
 
-function CVARs:SetCVarValue(name, val)
+CVARs.RefreshCVars = {
+	nameplateShowEnemies = true,
+	nameplateShowFriendlyPlayers = true,
+	nameplateShowFriends = true,
+	nameplateShowFriendlyNpcs = true,
+}
+
+function CVARs:WriteCVar(name, val, refresh)
+	if refresh and CVARs.RefreshCVars[name] and GetCVar(name) ~= nil then
+		local other = "1"
+		if tostring(val) == "1" then other = "0" end
+		SetCVar(name, other)
+	end
+
+	SetCVar(name, val)
+end
+
+function CVARs:SetCVarValue(name, val, refresh)
 	local members = CVARs.VirtualCVars[name]
 	if members == nil then
-		SetCVar(name, val)
+		CVARs:WriteCVar(name, val, refresh)
 
 		return
 	end
 
 	for _, member in ipairs(members) do
-		if GetCVar(member) ~= nil then SetCVar(member, val) end
+		if GetCVar(member) ~= nil then CVARs:WriteCVar(member, val, refresh) end
 	end
+end
+
+function CVARs:ApplyCVars(refresh)
+	for name, val in pairs(CVTAB["Default"]["CVARSDB"]) do
+		local enabled = CVTAB["Default"]["SETCVARS"][name]
+		if enabled == 1 and not CVARs.VirtualCVars[name] and CVARs:IsCVarAvailable(name) then CVARs:WriteCVar(name, val, refresh) end
+	end
+
+	for name in pairs(CVARs.VirtualCVars) do
+		if CVTAB["Default"]["SETCVARS"][name] == 1 then CVARs:SetCVarValue(name, CVTAB["Default"]["CVARSDB"][name], refresh) end
+	end
+
+	for name, val in pairs(CVTAB["Default"]["CVARSDBSLIDER"]) do
+		local enabled = CVTAB["Default"]["SETCVARSSLIDER"][name]
+		if enabled == 1 and CVARs:IsCVarAvailable(name) then SetCVar(name, val) end
+	end
+end
+
+function CVARs:QueueApplyCVars()
+	C_Timer.After(1, function()
+		if InCombatLockdown() then
+			CVARs.EventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+
+			return
+		end
+
+		CVARs:ApplyCVars(true)
+	end)
 end
 
 function CVARs:IsCVarAvailable(name)
@@ -198,26 +243,18 @@ function CVARs:OnInitialize(event, ...)
 			CVARs:AddCVarSlider("HDRBrightness", 0, 203, 1, 1000, 0, 1, 203, "GRAPHICS", "HDR")
 			CVARs:AddCVarSlider("HDRPeakBrightness", 0, 400, 1, 4000, 0, 1, 400, "GRAPHICS", "HDR")
 			--[[SETTING CVARS]]
-			for name, val in pairs(CVTAB["Default"]["CVARSDB"]) do
-				local enabled = CVTAB["Default"]["SETCVARS"][name]
-				if enabled == 1 and not CVARs.VirtualCVars[name] and CVARs:IsCVarAvailable(name) then SetCVar(name, val) end
-			end
-
-			for name in pairs(CVARs.VirtualCVars) do
-				if CVTAB["Default"]["SETCVARS"][name] == 1 then CVARs:SetCVarValue(name, CVTAB["Default"]["CVARSDB"][name]) end
-			end
-
-			for name, val in pairs(CVTAB["Default"]["CVARSDBSLIDER"]) do
-				local enabled = CVTAB["Default"]["SETCVARSSLIDER"][name]
-				if enabled == 1 and CVARs:IsCVarAvailable(name) then SetCVar(name, val) end
-			end
-
+			CVARs:ApplyCVars(false)
 			CVARs:UpdateQuestSparkle()
 			CVARs:InitMinimapButton()
 			CVARs:InitSettings()
 		end
 	elseif event == "PLAYER_ENTERING_WORLD" then
+		local isInitialLogin, isReloadingUi = ...
+		if isInitialLogin or isReloadingUi then CVARs:QueueApplyCVars() end
 		CVARs:QueueQuestSparkleUpdate()
+	elseif event == "PLAYER_REGEN_ENABLED" then
+		CVARs.EventFrame:UnregisterEvent("PLAYER_REGEN_ENABLED")
+		CVARs:ApplyCVars(true)
 	elseif event == "CVAR_UPDATE" then
 		local name = ...
 		if CVARS_DEBUG then print("CVARS", event, ...) end
@@ -226,6 +263,7 @@ function CVARs:OnInitialize(event, ...)
 end
 
 local f = CreateFrame("FRAME")
+CVARs.EventFrame = f
 f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_ENTERING_WORLD")
 f:RegisterEvent("CVAR_UPDATE")
