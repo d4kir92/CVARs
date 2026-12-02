@@ -15,7 +15,8 @@ function UI.WindowMixin:AddCategory(tab)
     end
 
     if level < 1 then level = 1 end
-    local isPageHeader = win.pages == true and level == 1
+    local isPageHeader = win.pages == true and (level == 1 or tab.isPage == true)
+    local isSubPage = isPageHeader and level > 1
     local descText = tab.desc and UI:Text(tab.desc) or nil
     local rowHeight = descText and (UI.ROW + 16) or UI.ROW
     local header = CreateFrame("Button", name, win.content)
@@ -23,8 +24,18 @@ function UI.WindowMixin:AddCategory(tab)
     header.Icon = header:CreateTexture(nil, "OVERLAY")
     header.Icon:SetSize(16, 16)
     header.Icon:SetPoint("TOPLEFT", header, "TOPLEFT", 0, -4)
-    header.Label = header:CreateFontString(nil, "OVERLAY", isPageHeader and "GameFontNormalLarge" or "GameFontNormalLarge")
-    if isPageHeader then
+    header.Label = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    if isSubPage then
+        header.Icon:Hide()
+        local back = CreateFrame("Button", nil, header)
+        back:SetSize(20, 20)
+        back:SetPoint("TOPLEFT", header, "TOPLEFT", 0, -2)
+        back:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up")
+        back:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Down")
+        back:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+        header.BackButton = back
+        header.Label:SetPoint("LEFT", back, "RIGHT", 4, 0)
+    elseif isPageHeader then
         header.Icon:Hide()
         header.Label:SetPoint("TOPLEFT", header, "TOPLEFT", 2, -4)
     else
@@ -59,8 +70,21 @@ function UI.WindowMixin:AddCategory(tab)
     if parentLevel >= 1 then win.category = win.categoryStack[parentLevel] end
     local element = UI:Add(win, header, rowHeight, text, true, tab.search, tab.added, tab)
     element.isCategory = true
+    element.isPage = isPageHeader
     element.level = level
     element.key = tab.key or tab.search or text
+    if header.BackButton ~= nil then
+        header.BackButton:SetScript("OnClick", function()
+            if element.category ~= nil then win:SelectNavElement(element.category) end
+        end)
+        header.BackButton:SetScript("OnEnter", function(sel)
+            if element.category == nil or element.category.frame == nil or element.category.frame.Label == nil then return end
+            GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+            GameTooltip:SetText(element.category.frame.Label:GetText() or "", 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        header.BackButton:SetScript("OnLeave", function(sel) if GameTooltip:GetOwner() == sel then GameTooltip:Hide() end end)
+    end
     element.collapsed = not isPageHeader and tab.collapsed == true or false
     if not isPageHeader and win.getCollapsed then
         local stored = win.getCollapsed(element.key)
@@ -87,22 +111,28 @@ function UI.WindowMixin:AddCategory(tab)
         check:SetScript(
             "OnClick",
             function(sel)
-                local val = sel:GetChecked() == true
+                local val = sel:GetChecked() and true or false
                 element.moduleEnabled = val
                 if tab.toggle.func then tab.toggle.func(val, sel) end
+                win:RefreshModuleGrids()
                 win:UpdateDependencies()
                 win:Layout()
             end
         )
         header.ToggleCheck = check
-        function header:SetModuleEnabled(val)
+        function header:SetModuleEnabled(val, skipLayout)
             element.moduleEnabled = val == true
             check:SetChecked(element.moduleEnabled)
-            win:Layout()
+            if not skipLayout then
+                win:RefreshModuleGrids()
+                win:Layout()
+            end
         end
         function header:GetModuleEnabled()
             return element.moduleEnabled == true
         end
+        win.moduleCategories = win.moduleCategories or {}
+        win.moduleCategories[element.key] = header
     end
 
     local function UpdateIcon()

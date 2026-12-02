@@ -92,7 +92,10 @@ function UI:BuildChoiceCards(parent, tab, width)
     end
 
     local imageHeight = tab.imageHeight or (hasImages and 74 or 0)
-    local cardHeight = tab.cardHeight or (hasImages and (imageHeight + 52) or 56)
+    local imageAspect = tab.imageAspect or 2
+    local maxImageHeight = tab.maxImageHeight or (hasImages and math.max(imageHeight, 120) or 0)
+    local textBlockHeight = tab.textHeight or (hasImages and math.max(46, (tab.cardHeight or (imageHeight + 52)) - imageHeight) or (tab.cardHeight or 56))
+    local cardHeight = hasImages and (imageHeight + textBlockHeight) or textBlockHeight
     holder.value = tab.value
     holder.enabled = true
     holder.cards = {}
@@ -166,8 +169,7 @@ function UI:BuildChoiceCards(parent, tab, width)
             imgBg:SetAllPoints(frame)
             UI:SetSolidColor(imgBg, 0.02, 0.02, 0.03, 0.9)
             local img = frame:CreateTexture(nil, "ARTWORK")
-            img:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-            img:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
+            img:SetPoint("CENTER", frame, "CENTER", 0, 0)
             SetImage(img, choice)
             AddBorder(frame, 1):SetColor(0.25, 0.25, 0.28, 0.9)
             card.previewFrame = frame
@@ -175,15 +177,16 @@ function UI:BuildChoiceCards(parent, tab, width)
             textTop = -(imageHeight + 11)
         end
 
-        card.check = card:CreateTexture(nil, "OVERLAY")
+        local checkParent = card.previewFrame or card
+        card.check = checkParent:CreateTexture(nil, "OVERLAY")
         card.check:SetSize(16, 16)
-        card.check:SetPoint("TOPRIGHT", card, "TOPRIGHT", -8, -8)
+        card.check:SetPoint("TOPRIGHT", checkParent, "TOPRIGHT", -4, -4)
         card.check:SetTexture(CHECK_TEX)
         card.check:Hide()
 
         card.title = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 8, textTop)
-        card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -24, textTop)
+        card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", card.previewFrame and -8 or -24, textTop)
         card.title:SetJustifyH("LEFT")
         card.title:SetWordWrap(false)
         card.title:SetText(UI:Text(choice.label))
@@ -231,16 +234,41 @@ function UI:BuildChoiceCards(parent, tab, width)
         end
 
         local cardW = math.floor((w - (effCols - 1) * CARD_GAP) / effCols)
+        if hasImages then
+            local maxW = tab.maxCardWidth or math.floor(maxImageHeight * imageAspect + 14)
+            if cardW > maxW then cardW = maxW end
+        end
+
+        local curImgH = imageHeight
+        local curCardH = cardHeight
+        if hasImages then
+            local innerW = math.max(1, cardW - 14)
+            curImgH = math.floor(math.max(44, math.min(maxImageHeight, innerW / imageAspect)) + 0.5)
+            curCardH = curImgH + textBlockHeight
+        end
+
         local rows = math.ceil(#self.cards / effCols)
         for index, card in ipairs(self.cards) do
             local col = (index - 1) % effCols
             local row = math.floor((index - 1) / effCols)
             card:ClearAllPoints()
-            card:SetWidth(cardW)
-            card:SetPoint("TOPLEFT", self, "TOPLEFT", col * (cardW + CARD_GAP), -(headerOffset + row * (cardHeight + CARD_GAP)))
+            card:SetSize(cardW, curCardH)
+            card:SetPoint("TOPLEFT", self, "TOPLEFT", col * (cardW + CARD_GAP), -(headerOffset + row * (curCardH + CARD_GAP)))
+            if card.previewFrame and card.preview then
+                local aspect = card.choice.aspect or imageAspect
+                local innerW = math.max(1, cardW - 14)
+                local imgW = math.min(innerW, math.floor(curImgH * aspect + 0.5))
+                local imgH = math.min(curImgH, math.floor(imgW / aspect + 0.5))
+                card.previewFrame:SetHeight(curImgH + 2)
+                card.preview:SetSize(math.max(1, imgW), math.max(1, imgH))
+                local titleY = -(curImgH + 13)
+                card.title:ClearAllPoints()
+                card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 8, titleY)
+                card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -8, titleY)
+            end
         end
 
-        local totalHeight = headerOffset + rows * cardHeight + math.max(0, rows - 1) * CARD_GAP + 4
+        local totalHeight = headerOffset + rows * curCardH + math.max(0, rows - 1) * CARD_GAP + 4
         self:SetHeight(totalHeight)
 
         return totalHeight
@@ -445,19 +473,20 @@ function UI.WindowMixin:AddModuleGrid(tab)
         end
 
         local rightPad = 8
-        local gear = CreateFrame("Button", nil, card)
-        gear:SetSize(20, 20)
-        gear:SetPoint("RIGHT", card, "RIGHT", -6, 0)
-        local gearIcon = gear:CreateTexture(nil, "ARTWORK")
-        gearIcon:SetAllPoints(gear)
-        if HasAtlas(GEAR_ATLAS) and gearIcon.SetAtlas then
-            gearIcon:SetAtlas(GEAR_ATLAS)
-        else
-            gearIcon:SetTexture(GEAR_TEX)
-        end
-
-        gear:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+        local hasPage = mod.hasPage ~= false
         local function OpenPage()
+            if not hasPage then
+                if card.check and mod.setEnabled then
+                    local nextVal = not (card.check:GetChecked() and true or false)
+                    card.check:SetChecked(nextVal)
+                    mod.setEnabled(nextVal)
+                    RefreshCard(card)
+                    win:SyncModuleToggle(mod.pageKey or mod.key, nextVal)
+                end
+
+                return
+            end
+
             if mod.onConfigure then
                 mod.onConfigure(win)
             elseif mod.pageKey or mod.key then
@@ -465,35 +494,55 @@ function UI.WindowMixin:AddModuleGrid(tab)
             end
         end
 
-        gear:SetScript("OnClick", OpenPage)
-        gear:SetScript(
-            "OnEnter",
-            function(sel)
-                GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
-                GameTooltip:SetText(UI:Text("LID_CONFIGURE"), 1, 1, 1)
-                GameTooltip:Show()
+        local gear = nil
+        if hasPage then
+            gear = CreateFrame("Button", nil, card)
+            gear:SetSize(20, 20)
+            gear:SetPoint("RIGHT", card, "RIGHT", -6, 0)
+            local gearIcon = gear:CreateTexture(nil, "ARTWORK")
+            gearIcon:SetAllPoints(gear)
+            if HasAtlas(GEAR_ATLAS) and gearIcon.SetAtlas then
+                gearIcon:SetAtlas(GEAR_ATLAS)
+            else
+                gearIcon:SetTexture(GEAR_TEX)
             end
-        )
-        gear:SetScript("OnLeave", function(sel) if GameTooltip:GetOwner() == sel then GameTooltip:Hide() end end)
-        card.gear = gear
-        rightPad = 30
+
+            gear:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+            gear:SetScript("OnClick", OpenPage)
+            gear:SetScript(
+                "OnEnter",
+                function(sel)
+                    GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+                    GameTooltip:SetText(UI:Text("LID_CONFIGURE"), 1, 1, 1)
+                    GameTooltip:Show()
+                end
+            )
+            gear:SetScript("OnLeave", function(sel) if GameTooltip:GetOwner() == sel then GameTooltip:Hide() end end)
+            card.gear = gear
+            rightPad = 30
+        end
 
         if mod.getEnabled and mod.setEnabled then
             local check = D4:CreateCheckButton(UI:NextName(win, "ModCheck"), card)
             check:SetSize(22, 22)
-            check:SetPoint("RIGHT", gear, "LEFT", -2, 0)
+            if gear ~= nil then
+                check:SetPoint("RIGHT", gear, "LEFT", -2, 0)
+                rightPad = 56
+            else
+                check:SetPoint("RIGHT", card, "RIGHT", -8, 0)
+                rightPad = 34
+            end
+
             check:SetScript(
                 "OnClick",
                 function(sel)
-                    local val = sel:GetChecked() == true
+                    local val = sel:GetChecked() and true or false
                     mod.setEnabled(val)
                     RefreshCard(card)
-                    win:UpdateDependencies()
-                    win:RefreshNav()
+                    win:SyncModuleToggle(mod.pageKey or mod.key, val)
                 end
             )
             card.check = check
-            rightPad = 56
         end
 
         card.title = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -567,6 +616,8 @@ function UI.WindowMixin:AddModuleGrid(tab)
     local totalH = holder:OnLayout(math.max(1, win.contentWidth - 8))
     local element = UI:Add(win, holder, totalH, UI:Text(tab.label or "LID_MODULES"), true, keywords, tab.added, tab)
     holder.uiElement = element
+    win.moduleGrids = win.moduleGrids or {}
+    tinsert(win.moduleGrids, holder)
 
     return holder
 end

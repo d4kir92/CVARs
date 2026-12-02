@@ -204,11 +204,27 @@ function UI:GetRootCategory(element)
     return nil
 end
 
+function UI:GetPageCategory(element)
+    if element == nil then return nil end
+    local current = element.isCategory and element or element.category
+    local fallback = nil
+    while current do
+        if current.isCategory then
+            if current.isPage then return current end
+            fallback = current
+        end
+
+        current = current.category
+    end
+
+    return fallback
+end
+
 function UI.WindowMixin:IsElementVisible(element)
     if not element.match or element.hidden then return false end
     if self.pages and not self.searching and self.activePage ~= nil then
-        local root = UI:GetRootCategory(element)
-        if root ~= nil and root ~= self.activePage then return false end
+        local page = UI:GetPageCategory(element)
+        if page ~= nil and page ~= self.activePage then return false end
     end
 
     local parent = element.category
@@ -267,6 +283,28 @@ function UI.WindowMixin:UpdateDependencies()
         local holder = frame.holder or frame
         holder:SetAlpha(enabled and 1 or 0.5)
     end
+end
+
+function UI.WindowMixin:RefreshModuleGrids()
+    for _, grid in ipairs(self.moduleGrids or {}) do
+        if grid.Refresh then grid:Refresh() end
+    end
+end
+
+function UI.WindowMixin:SyncModuleToggle(key, enabled)
+    local header = self.moduleCategories and self.moduleCategories[key]
+    if header ~= nil and header.SetModuleEnabled ~= nil then
+        header:SetModuleEnabled(enabled, true)
+    end
+
+    if enabled == false and self.pages and self.activePage ~= nil and header ~= nil and header.element ~= nil and UI:HasAncestor(self.activePage, header.element) then
+        self.activePage = header.element
+        self.navSelected = header.element
+    end
+
+    self:RefreshModuleGrids()
+    self:UpdateDependencies()
+    self:Layout()
 end
 
 function UI:MatchRequirements(element)
@@ -363,10 +401,17 @@ function UI.WindowMixin:Layout()
     end
 
     local y = -UI.PADDING
+    local pageBase = (self.activePage and self.activePage.depth or 0) + 1
     for _, element in ipairs(self.elements) do
         if self:IsElementVisible(element) then
             local depth = element.depth
-            if self.pages and not self.searching and depth > 0 then depth = depth - 1 end
+            if self.pages and not self.searching then
+                if element == self.activePage then
+                    depth = 0
+                elseif depth > 0 then
+                    depth = math.max(0, depth - pageBase)
+                end
+            end
             local x = UI.PADDING + depth * UI.INDENT
             local width = math.max(1, self.contentWidth - x - UI.PADDING)
             if element.stretch then element.frame:SetWidth(width) end

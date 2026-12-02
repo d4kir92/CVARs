@@ -22,6 +22,7 @@ local function IsNavEntry(win, element)
     while parent do
         if parent.hidden then return false end
         if parent.navCollapsed and not win.searching then return false end
+        if parent.hideChildrenWhenOff and parent.moduleEnabled == false and not win.searching then return false end
         parent = parent.category
     end
 
@@ -127,8 +128,8 @@ end
 function UI.WindowMixin:SelectNavElement(element)
     if element == nil then return end
     if self.pages then
-        local root = UI:GetRootCategory(element)
-        if root ~= nil then self.activePage = root end
+        local page = UI:GetPageCategory(element)
+        if page ~= nil then self.activePage = page end
         if self.searching and self.search and self.search.SetText then
             self.search:SetText("")
             self.search:ClearFocus()
@@ -158,7 +159,7 @@ function UI.WindowMixin:UpdateNavSelection(keep)
     if nav == nil then return end
     local selected = keep and self.navSelected or nil
     if self.pages and not self.searching then
-        if selected == nil or UI:GetRootCategory(selected) ~= self.activePage then
+        if selected == nil or UI:GetPageCategory(selected) ~= self.activePage then
             selected = self.activePage
         end
     elseif selected == nil then
@@ -193,7 +194,7 @@ function UI.WindowMixin:RefreshNav()
     local hasNew = {}
     local hasChildren = {}
     for _, element in ipairs(self.elements) do
-        if element.isCategory and not element.hidden and element.category then hasChildren[element.category] = true end
+        if element.isCategory and not element.hidden and element.category and not (element.category.hideChildrenWhenOff and element.category.moduleEnabled == false) then hasChildren[element.category] = true end
         if not element.hidden and element.added and UI:IsNew(element.added) then
             local parent = element.isCategory and element or element.category
             while parent do
