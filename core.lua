@@ -81,7 +81,7 @@ function CVARs:SetCVarValue(name, val, refresh)
 	end
 
 	for _, member in ipairs(members) do
-		if GetCVar(member) ~= nil then CVARs:WriteCVar(member, val, refresh) end
+		if CVTAB["Default"]["SETCVARS"][member] ~= 1 and GetCVar(member) ~= nil then CVARs:WriteCVar(member, val, refresh) end
 	end
 end
 
