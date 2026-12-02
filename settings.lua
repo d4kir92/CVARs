@@ -6,6 +6,118 @@ local DEFAULT_WIDTH = 520
 local DEFAULT_HEIGHT = 520
 local DISCORD = "discord.gg/bhMKRMCa8d"
 local CATEGORY_ORDER = {GAME = 1, GRAPHICS = 2, CVARS = 3}
+local ADDED = "2026-12-02"
+local LANGUAGES = {{"English", "enUS"}, {"Deutsch", "deDE"}, {"Español (España)", "esES"}, {"Español (México)", "esMX"}, {"Français", "frFR"}, {"Italiano", "itIT"}, {"한국어", "koKR"}, {"Português (Brasil)", "ptBR"}, {"Русский", "ruRU"}, {"简体中文", "zhCN"}, {"繁體中文", "zhTW"}}
+local languageNames = {}
+for _, info in ipairs(LANGUAGES) do
+    languageNames[info[2]] = info[1]
+end
+
+local dynamicLabels = {}
+function CVARs:GetLanguage()
+    local lang = type(CVTAB) == "table" and CVTAB["LANGUAGE"] or nil
+    if lang ~= nil and languageNames[lang] ~= nil then return lang end
+    if languageNames[GetLocale()] ~= nil then return GetLocale() end
+
+    return "enUS"
+end
+
+CVARs.LibTrans = CVARs.Trans
+function CVARs:Trans(key, lang, ...)
+    return CVARs.LibTrans(self, key, lang or CVARs:GetLanguage(), ...)
+end
+
+function CVARs:SetLanguage(lang)
+    if languageNames[lang] == nil or lang == CVARs:GetLanguage() then return end
+    CVTAB = CVTAB or {}
+    if lang == GetLocale() then
+        CVTAB["LANGUAGE"] = nil
+    else
+        CVTAB["LANGUAGE"] = lang
+    end
+
+    CVARs:RefreshLanguage()
+end
+
+function CVARs:RefreshLanguage()
+    if cvars_settings ~= nil then
+        for _, entry in ipairs(dynamicLabels) do
+            entry.tab.label = entry.func()
+        end
+
+        if cvars_settings.Footer then cvars_settings.Footer.Label:SetText(CVARs:Trans("LID_needmorecvars")) end
+        cvars_settings:RefreshLanguage()
+        if cvars_settings.cvarsRefreshLanguageButton then cvars_settings.cvarsRefreshLanguageButton() end
+    end
+
+    if CVARs.WhatsNew then CVARs.WhatsNew:RefreshLanguage() end
+end
+
+local function LanguageMenu(_, root)
+    root:CreateTitle(CVARs:Trans("LID_LANGUAGE"))
+    for _, info in ipairs(LANGUAGES) do
+        local lang = info[2]
+        root:CreateRadio(format("%s (%s)", info[1], lang), function() return CVARs:GetLanguage() == lang end, function() CVARs:SetLanguage(lang) end)
+    end
+end
+
+function CVARs:AddLanguageButton(win)
+    local parent = win.titleBar or win
+    local button
+    if CVARs:GetWoWBuild() == "RETAIL" and CVARs:CheckTemplates("WowStyle1DropdownTemplate") then
+        button = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+        button:SetScale(0.8)
+        button:SetSize(162.5, 25)
+        button:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, -1.25)
+        button:SetSelectionText(function() return languageNames[CVARs:GetLanguage()] end)
+        button:SetTooltip(function(tooltip) tooltip:SetText(CVARs:Trans("LID_LANGUAGE")) end)
+        button:SetupMenu(LanguageMenu)
+    else
+        button = CVARs:CreateButton(nil, parent)
+        button:SetSize(130, 20)
+        button:SetPoint("TOPLEFT", parent, "TOPLEFT", 7, -2)
+        button.Arrow = button:CreateTexture(nil, "OVERLAY")
+        button.Arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+        button.Arrow:SetSize(16, 16)
+        button.Arrow:SetPoint("RIGHT", button, "RIGHT", -2, 0)
+        button:SetScript(
+            "OnClick",
+            function(sel)
+                if MenuUtil and MenuUtil.CreateContextMenu then
+                    MenuUtil.CreateContextMenu(sel, LanguageMenu)
+                else
+                    local current = 1
+                    for index, info in ipairs(LANGUAGES) do
+                        if info[2] == CVARs:GetLanguage() then current = index end
+                    end
+
+                    CVARs:SetLanguage(LANGUAGES[current % #LANGUAGES + 1][2])
+                end
+            end
+        )
+
+        button:SetScript(
+            "OnEnter",
+            function(sel)
+                GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+                GameTooltip:SetText(CVARs:Trans("LID_LANGUAGE"))
+                GameTooltip:Show()
+            end
+        )
+
+        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+
+    local function RefreshButton()
+        button:SetText(languageNames[CVARs:GetLanguage()])
+    end
+
+    RefreshButton()
+    win.Language = button
+
+    return RefreshButton
+end
+
 local function CleanLabel(text)
     if text == nil then return "" end
     text = gsub(text, "%%[%-%+ #0-9%.]*[sdfxXeEgGiu]", "")
@@ -78,13 +190,28 @@ local function SetCollapsed(key, collapsed)
     end
 end
 
+local function AddDynamicLabel(tab, func)
+    tab.label = func()
+    tinsert(dynamicLabels, {tab = tab, func = func})
+
+    return tab
+end
+
 local function AddCVarCategory(name, level)
-    cvars_settings:AddCategory({
-        ["label"] = CVarLabel(name),
+    cvars_settings:AddCategory(AddDynamicLabel({
         ["key"] = name,
         ["search"] = name,
+        ["added"] = CVARs.CVarAdded[name],
         ["level"] = level or 2
-    })
+    }, function() return CVarLabel(name) end))
+end
+
+local function GetVirtualParent(name)
+    for parent, members in pairs(CVARs.VirtualCVars) do
+        for index, member in ipairs(members) do
+            if member == name then return parent, index end
+        end
+    end
 end
 
 local function IndentOne(frame)
@@ -118,6 +245,7 @@ local function AddSetCVarCheckbox(name, db, value, onToggle)
     return cvars_settings:AddCheckbox({
         ["label"] = "LID_SETCONSOLEVARIABLE",
         ["search"] = name,
+        ["added"] = CVARs.CVarAdded[name],
         ["value"] = value == 1,
         ["func"] = function(checked)
             if checked then
@@ -159,6 +287,7 @@ local function AddFooter()
     discord:SetScript("OnEnterPressed", function(sel) sel:ClearFocus() end)
     footer.Label:SetPoint("RIGHT", discord, "LEFT", -8, 0)
     footer.Discord = discord
+    cvars_settings.Footer = footer
 
     return footer
 end
@@ -176,12 +305,22 @@ function CVARs:InitSettings()
     CVTAB["Default"]["VSTE"] = CVTAB["Default"]["VSTE"] or {}
     CVTAB["Default"]["DEFAULTVALUE"] = CVTAB["Default"]["DEFAULTVALUE"] or {}
     if CVTAB["MMBTN"] == nil then CVTAB["MMBTN"] = CVARs:GetWoWBuild() ~= "RETAIL" end
+    CVTAB["WHATSNEW"] = CVTAB["WHATSNEW"] or {}
+    CVARs.WhatsNew = CVARs:CreateUIWhatsNew({
+        ["name"] = "CVARsWhatsNew",
+        ["title"] = format("|T%s:16:16:0:0|t CVARs v%s", CVARs:GetAddonIcon(), CVARs:GetVersion()),
+        ["db"] = CVTAB["WHATSNEW"],
+        ["since"] = ADDED,
+        ["getSettings"] = function() return cvars_settings end,
+        ["addLanguageButton"] = function(win) return CVARs:AddLanguageButton(win) end
+    })
     cvars_settings = CVARs:CreateUIWindow({
         ["name"] = "CVARsSettings",
         ["pTab"] = {"CENTER"},
         ["width"] = CVARs:GV(CVTAB, "WINDOWWIDTH", DEFAULT_WIDTH),
         ["height"] = CVARs:GV(CVTAB, "WINDOWHEIGHT", DEFAULT_HEIGHT),
-        ["minWidth"] = 360,
+        ["minWidth"] = 520,
+        ["navigation"] = true,
         ["minHeight"] = 240,
         ["onResize"] = function(width, height)
             CVARs:SV(CVTAB, "WINDOWWIDTH", width)
@@ -192,6 +331,7 @@ function CVARs:InitSettings()
         ["title"] = format("|T%s:16:16:0:0|t CVARs v%s", CVARs:GetAddonIcon(), CVARs:GetVersion())
     })
 
+    cvars_settings.cvarsRefreshLanguageButton = CVARs:AddLanguageButton(cvars_settings)
     AddFooter()
     cvars_settings:SuspendLayout()
     cvars_settings:AddSearch()
@@ -215,6 +355,7 @@ function CVARs:InitSettings()
         end
     })
 
+    CVARs.WhatsNew:AddSettingsCheckbox(cvars_settings, ADDED)
     if CVARs:IsQuestSparkleSupported() then
         cvars_settings:AddCheckbox({
             ["label"] = "LID_QUESTSPARKLE",
@@ -239,6 +380,12 @@ function CVARs:InitSettings()
         end
     end
 
+    for _, entry in ipairs(cvarsSorted) do
+        local parent, index = GetVirtualParent(entry.name)
+        entry.parent = parent
+        entry.sortName = parent and format("%s\001%02d", strlower(parent), index) or strlower(entry.name)
+    end
+
     table.sort(
         cvarsSorted,
         function(a, b)
@@ -249,7 +396,7 @@ function CVARs:InitSettings()
             local groupB = b.group or ""
             if groupA ~= groupB then return groupA < groupB end
 
-            return strlower(a.name) < strlower(b.name)
+            return a.sortName < b.sortName
         end
     )
 
@@ -279,10 +426,11 @@ function CVARs:InitSettings()
         if not entry.slider then
             local set = CVTAB["Default"]["SETCVARS"][name]
             local valueBox = nil
-            AddCVarCategory(name, entry.group and 3 or 2)
+            AddCVarCategory(name, (entry.group and 3 or 2) + (entry.parent and 1 or 0))
             AddSetCVarCheckbox(name, "SETCVARS", set, function(checked) SetCheckboxEnabled(valueBox, checked) end)
             valueBox = cvars_settings:AddCheckbox({
                 ["search"] = name,
+                ["added"] = CVARs.CVarAdded[name],
                 ["value"] = CVTAB["Default"]["CVARSDB"][name] == 1,
                 ["textFunc"] = function(cb) return CVARs:Trans("LID_SETVALUETO", nil, ValueText(cb:GetChecked())) end,
                 ["func"] = function(checked)
@@ -307,7 +455,7 @@ function CVARs:InitSettings()
             local default = CVTAB["Default"]["DEFAULTVALUE"][name]
             if default ~= nil then label = format("%s (%s: %s)", label, CVARs:Trans("LID_DEFAULT"), default) end
             local valueSlider = nil
-            AddCVarCategory(name, entry.group and 3 or 2)
+            AddCVarCategory(name, (entry.group and 3 or 2) + (entry.parent and 1 or 0))
             AddSetCVarCheckbox(name, "SETCVARSSLIDER", set, function(checked) SetSliderEnabled(valueSlider, checked) end)
             valueSlider = cvars_settings:AddSlider({
                 ["label"] = label,
@@ -331,6 +479,7 @@ function CVARs:InitSettings()
     end
 
     cvars_settings:ResumeLayout()
+    C_Timer.After(2, function() CVARs.WhatsNew:ShowIfNew() end)
 end
 
 function CVARs:ToggleSettings()

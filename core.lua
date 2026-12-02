@@ -2,11 +2,13 @@ local AddonName, CVARs = ...
 -- https://wowpedia.fandom.com/wiki/Console_variables
 local CVARS_DEBUG = false
 --[[ Minimap Button ]]
-function CVARs:AddCVar(name, toggle, value, category, group)
+CVARs.CVarAdded = {}
+function CVARs:AddCVar(name, toggle, value, category, group, added)
 	CVARs.CVarCategories = CVARs.CVarCategories or {}
 	CVARs.CVarGroups = CVARs.CVarGroups or {}
 	CVARs.CVarCategories[name] = category
 	CVARs.CVarGroups[name] = group
+	CVARs.CVarAdded[name] = added
 	CVTAB = CVTAB or {}
 	CVTAB["Default"] = CVTAB["Default"] or {}
 	CVTAB["Default"]["SETCVARS"] = CVTAB["Default"]["SETCVARS"] or {}
@@ -160,12 +162,12 @@ function CVARs:OnInitialize(event, ...)
 			CVARs:AddCVar("xpBarText", 1, 1, "GAME") -- Show XP Text
 			CVARs:AddCVar("showTargetCastbar", 1, 1, "GAME") -- Show Target Castbar
 			CVARs:AddCVar("windowResizeLock", 0, 0, "GRAPHICS") -- Game Window Mode Resize Lock
-			CVARs:AddCVar("ALLNAMEPLATES", 0, 1, "GAME", "NAMEPLATES")
+			CVARs:AddCVar("ALLNAMEPLATES", 0, 1, "GAME", "NAMEPLATES", "2026-12-02")
 			CVARs:AddCVar("nameplateMotion", 1, 1, "GAME", "NAMEPLATES") -- Nameplate stacking
 			CVARs:AddCVar("nameplateShowEnemies", 0, 0, "GAME", "NAMEPLATES") -- Show Nameplates: Enemies
 			CVARs:AddCVar("nameplateShowFriends", 0, 0, "GAME", "NAMEPLATES") -- Show Nameplates: Friends
 			CVARs:AddCVar("nameplateShowFriendlyNpcs", 0, 0, "GAME", "NAMEPLATES") -- Show Nameplates: Friendly Npcs
-			CVARs:AddCVar("nameplateShowFriendlyPlayers", 0, 0, "GAME", "NAMEPLATES")
+			CVARs:AddCVar("nameplateShowFriendlyPlayers", 0, 0, "GAME", "NAMEPLATES", "2026-12-02")
 			CVARs:AddCVar("ActionButtonUseKeyDown", 0, 1, "GAME")
 			CVARs:AddCVar("ResampleAlwaysSharpen", 1, 1, "GRAPHICS")
 			CVARs:AddCVar("cameraReduceUnexpectedMovement", 0, 1, "GAME")
