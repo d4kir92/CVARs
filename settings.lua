@@ -4,7 +4,6 @@ CVARs:SetAddonOutput()
 local cvars_settings = nil
 local DEFAULT_WIDTH = 520
 local DEFAULT_HEIGHT = 520
-local DISCORD = "discord.gg/bhMKRMCa8d"
 local CATEGORY_ORDER = {GAME = 1, GRAPHICS = 2, CVARS = 3}
 local ADDED = "2026-12-02"
 local LANGUAGES = {{"English", "enUS"}, {"Deutsch", "deDE"}, {"Español (España)", "esES"}, {"Español (México)", "esMX"}, {"Français", "frFR"}, {"Italiano", "itIT"}, {"한국어", "koKR"}, {"Português (Brasil)", "ptBR"}, {"Русский", "ruRU"}, {"简体中文", "zhCN"}, {"繁體中文", "zhTW"}}
@@ -45,7 +44,6 @@ function CVARs:RefreshLanguage()
             entry.tab.label = entry.func()
         end
 
-        if cvars_settings.Footer then cvars_settings.Footer.Label:SetText(CVARs:Trans("LID_needmorecvars")) end
         cvars_settings:RefreshLanguage()
         if cvars_settings.cvarsRefreshLanguageButton then cvars_settings.cvarsRefreshLanguageButton() end
     end
@@ -264,34 +262,6 @@ local function AddSetCVarCheckbox(name, db, value, onToggle)
     })
 end
 
-local function AddFooter()
-    local footer = cvars_settings:AddFooter({["height"] = 24})
-    footer.Label = footer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    footer.Label:SetPoint("LEFT", footer, "LEFT", 4, 0)
-    footer.Label:SetJustifyH("LEFT")
-    footer.Label:SetText(CVARs:Trans("LID_needmorecvars"))
-    local discord = CreateFrame("EditBox", "CVARsSettingsDiscord", footer, "InputBoxTemplate")
-    discord:SetPoint("RIGHT", footer, "RIGHT", 0, 0)
-    discord:SetSize(160, 22)
-    discord:SetAutoFocus(false)
-    discord:SetText(DISCORD)
-    discord:SetScript(
-        "OnTextChanged",
-        function(sel)
-            if sel:GetText() ~= DISCORD then sel:SetText(DISCORD) end
-        end
-    )
-
-    discord:SetScript("OnEditFocusGained", function(sel) sel:HighlightText() end)
-    discord:SetScript("OnEscapePressed", function(sel) sel:ClearFocus() end)
-    discord:SetScript("OnEnterPressed", function(sel) sel:ClearFocus() end)
-    footer.Label:SetPoint("RIGHT", discord, "LEFT", -8, 0)
-    footer.Discord = discord
-    cvars_settings.Footer = footer
-
-    return footer
-end
-
 function CVARs:InitSettings()
     CVTAB = CVTAB or {}
     CVTAB["Default"] = CVTAB["Default"] or {}
@@ -332,7 +302,6 @@ function CVARs:InitSettings()
     })
 
     cvars_settings.cvarsRefreshLanguageButton = CVARs:AddLanguageButton(cvars_settings)
-    AddFooter()
     cvars_settings:SuspendLayout()
     cvars_settings:AddSearch()
     cvars_settings:AddCategory({

@@ -4,7 +4,7 @@ local customLevels = {}
 local customWatcher = nil
 local customOwner = nil
 local customOpenTime = 0
-local hookedOwners = {}
+local hookedOwners = setmetatable({}, {__mode = "k"})
 local ROW_HEIGHT = 20
 local DIVIDER_HEIGHT = 8
 local MENU_PAD = 6
@@ -81,6 +81,21 @@ local function RefreshCustomLevels()
     end
 end
 
+local function ResolveAnchorFrame(anchor)
+    if type(anchor) == "string" then
+        if string.lower(anchor) == "cursor" then return nil end
+        anchor = _G[anchor]
+    end
+
+    if type(anchor) == "table" and anchor.GetObjectType ~= nil then
+        if anchor.IsForbidden ~= nil and anchor:IsForbidden() then return nil end
+
+        return anchor
+    end
+
+    return nil
+end
+
 local ShowCustomLevel
 
 local function GetCustomLevel(level)
@@ -149,8 +164,10 @@ local function AcquireCustomRow(frame, index)
     row:SetScript("OnClick", function(sel, button)
         local entry = sel.entry
         if entry == nil or entry.disabled or entry.divider or entry.title then return end
-        if entry.func ~= nil then entry.func(button) end
-        if entry.keepOpen or entry.dual then
+        local res = nil
+        if entry.func ~= nil then res = entry.func(button) end
+        local keep = entry.keepOpen or entry.dual or (MenuResponse ~= nil and res == MenuResponse.Refresh)
+        if keep then
             RefreshCustomLevels()
         elseif entry.children ~= nil and #entry.children > 0 then
             ShowCustomLevel(sel.level + 1, entry.children, sel, true)
@@ -217,6 +234,7 @@ ShowCustomLevel = function(level, entries, anchor, isSubmenu)
 
     if width > MAX_WIDTH then width = MAX_WIDTH end
     frame:SetSize(width, math.max(ROW_HEIGHT, -y + MENU_PAD))
+    anchor = ResolveAnchorFrame(anchor)
     frame:ClearAllPoints()
     if isSubmenu and anchor ~= nil then
         local right = anchor:GetRight() or 0
@@ -229,7 +247,8 @@ ShowCustomLevel = function(level, entries, anchor, isSubmenu)
     elseif anchor ~= nil then
         frame:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
     else
-        local scale = UIParent:GetEffectiveScale()
+        local scale = UIParent:GetEffectiveScale() or 1
+        if scale == 0 then scale = 1 end
         local cx, cy = GetCursorPosition()
         frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", cx / scale, cy / scale)
     end
@@ -267,14 +286,28 @@ function D4:ShowCustomContextMenu(owner, entries, anchor)
         end)
     end
 
-    ShowCustomLevel(1, entries, anchor or owner, false)
+    local resolvedAnchor = nil
+    if anchor ~= nil then
+        resolvedAnchor = ResolveAnchorFrame(anchor)
+    else
+        resolvedAnchor = ResolveAnchorFrame(owner)
+    end
+
+    ShowCustomLevel(1, entries, resolvedAnchor, false)
 
     return true
 end
 
+function D4:ShouldUseCustomContextMenu()
+    if D4.IsGamepadUI ~= nil and D4:IsGamepadUI() then return true end
+    if D4.IsForever ~= nil and D4:IsForever() then return true end
+
+    return false
+end
+
 function D4:ShowContextMenu(owner, entries, anchor)
     if entries == nil or #entries == 0 then return false end
-    if D4:IsGamepadUI() then return D4:ShowCustomContextMenu(owner, entries, anchor) end
+    if D4:ShouldUseCustomContextMenu() then return D4:ShowCustomContextMenu(owner, entries, anchor) end
     if MenuUtil ~= nil and MenuUtil.CreateContextMenu ~= nil then
         MenuUtil.CreateContextMenu(owner, function(_, rootDescription)
             for _, entry in ipairs(entries) do

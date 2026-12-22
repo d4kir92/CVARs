@@ -17,6 +17,7 @@ if type(reg) ~= "table" then
         addons = {},
         addonsLower = {},
         addonList = {},
+        highestVersions = {},
         rawToEntry = {},
         rawToEntryCount = 0,
         ignoredRaw = {},
@@ -40,6 +41,7 @@ if type(reg) ~= "table" then
         devOther = {},
         devOtherRaw = {},
         devOtherRawCount = 0,
+        devArchive = {},
         devIgnored = {},
         pendingNeeds = {},
         incomingChunks = {},
@@ -196,6 +198,8 @@ if reg.initialized then return end
 reg.initialized = true
 
 local OTHER_TAB_ID = "__OTHER__"
+local ARCHIVE_TAB_ID = "__ARCHIVE__"
+local ARCHIVE_TTL = 7 * 24 * 60 * 60
 local PREFIX = "D4LibErr"
 local CHANNEL_DEFAULT = "D4LibErr"
 local CHANNEL_PASSWORD = "d4er9271"
@@ -203,12 +207,14 @@ local DEV_PW_HASH = "9d328d6db951cbe4"
 
 local DEV_GUIDS = {
     ["Player-6855-0014A410"] = "Dakir Klaue",
+    ["Player-6855-0BBEADAA"] = "Dakir Durstig",
     ["Player-6944-001833C7"] = "Dakir Flitzhuf",
     ["Player-6938-011B4142"] = "Xira Mondwächter",
 }
 
 local DEV_NAMES = {
     "Dakir Klaue-CAMWOWEURealmPvE",
+    "Dakir Durstig-CAMWOWEURealmPvE",
     "Dakir Flitzhuf-CAMWOWEURealmRP",
     "Xira Mondwächter-CAMWOWEURealmPvP",
 }
@@ -234,6 +240,7 @@ local LIMITS = {
     maxIgnoredHashes = 200,
     maxInbox = 80,
     maxDevOther = 40,
+    maxDevArchive = 120,
     pullCooldown = 30,
     answerCooldown = 60,
     ackCooldown = 10,
@@ -254,6 +261,8 @@ local LIMITS = {
 }
 
 reg.OTHER_TAB_ID = OTHER_TAB_ID
+reg.ARCHIVE_TAB_ID = ARCHIVE_TAB_ID
+reg.devArchive = reg.devArchive or {}
 
 function reg.GetAddonDiscord(addonName)
     if type(addonName) ~= "string" or addonName == "" then return nil end
@@ -266,9 +275,12 @@ function reg.GetAddonDiscord(addonName)
     return nil
 end
 
+reg.highestVersions = reg.highestVersions or {}
+
 local function ParseVersionTuple(ver)
     if type(ver) ~= "string" then return nil end
-    local a, b, c = ver:match("^(%d+)%.(%d+)%.?(%d*)$")
+    local clean = ver:gsub("^%s+", ""):gsub("%s+$", ""):gsub("^[vV]", "")
+    local a, b, c = clean:match("^(%d+)%.(%d+)%.?(%d*)$")
     if a == nil then return nil end
 
     return tonumber(a) or 0, tonumber(b) or 0, tonumber(c) or 0
@@ -283,6 +295,40 @@ local function IsVersionOlder(ver, ownVer)
     if v2 ~= o2 then return v2 < o2 end
 
     return v3 < o3
+end
+
+local function PickHigherVersion(a, b)
+    if ParseVersionTuple(b) == nil then return a end
+    if a == nil or ParseVersionTuple(a) == nil then return b end
+    if IsVersionOlder(a, b) then return b end
+
+    return a
+end
+
+local function RecordKnownVersion(addonName, ver)
+    if type(addonName) ~= "string" or addonName == "" then return false end
+    if ParseVersionTuple(ver) == nil then return false end
+    local low = string.lower(addonName)
+    local cur = reg.highestVersions[low]
+    if cur == nil or IsVersionOlder(cur, ver) then
+        reg.highestVersions[low] = ver
+        return cur ~= nil
+    end
+
+    return false
+end
+
+local function GetMetadataVersion(addonName)
+    if type(addonName) ~= "string" or addonName == "" then return nil end
+    if C_AddOns and C_AddOns.GetAddOnMetadata then
+        local ok, v = pcall(C_AddOns.GetAddOnMetadata, addonName, "Version")
+        if ok and type(v) == "string" and v ~= "" then return v end
+    elseif GetAddOnMetadata then
+        local ok, v = pcall(GetAddOnMetadata, addonName, "Version")
+        if ok and type(v) == "string" and v ~= "" then return v end
+    end
+
+    return nil
 end
 
 function reg.GetOwnAddonVersion(addonName)
@@ -304,15 +350,41 @@ function reg.GetOwnAddonVersion(addonName)
         if type(info.version) == "string" and info.version ~= "" and info.version ~= "0.0.0" then return info.version end
     end
 
+    local metaVer = GetMetadataVersion(addonName)
+    if metaVer ~= nil and metaVer ~= "0.0.0" then return metaVer end
+
     return nil
 end
 
+function reg.GetLatestAddonVersion(addonName)
+    if type(addonName) ~= "string" or addonName == "" then return nil end
+    local low = string.lower(addonName)
+    local best = PickHigherVersion(nil, reg.GetOwnAddonVersion(addonName))
+    local vReg = _G["D4VersionsRegistry"]
+    if type(vReg) == "table" and type(vReg.byLower) == "table" then
+        local vEntry = vReg.byLower[low]
+        if vEntry then
+            best = PickHigherVersion(best, vEntry.highestVersion)
+            best = PickHigherVersion(best, vEntry.version)
+        end
+    end
+
+    best = PickHigherVersion(best, reg.highestVersions[low])
+    for _, entry in pairs(reg.devInbox) do
+        if type(entry.addon) == "string" and string.lower(entry.addon) == low then
+            best = PickHigherVersion(best, entry.version)
+        end
+    end
+
+    return best
+end
+
 function reg.IsCurrentAddonVersion(addonName, ver)
-    local ownVer = reg.GetOwnAddonVersion(addonName)
-    if ownVer == nil then return true end
+    local latestVer = reg.GetLatestAddonVersion(addonName)
+    if latestVer == nil then return true end
     if type(ver) ~= "string" or ver == "" or ver == "0.0.0" then return false end
 
-    return not IsVersionOlder(ver, ownVer)
+    return not IsVersionOlder(ver, latestVer)
 end
 
 local function Hash32(str, seed, mult)
@@ -655,6 +727,8 @@ local function CopyInboxEntry(src)
         end
     end
 
+    local locals = type(src.locals) == "string" and src.locals ~= "" and src.locals or nil
+
     return {
         hash = src.hash,
         addon = src.addon,
@@ -664,6 +738,7 @@ local function CopyInboxEntry(src)
         locale = src.locale,
         msg = src.msg,
         stack = src.stack,
+        locals = locals,
         players = src.players or 1,
         totalCount = src.totalCount or 1,
         firstTime = src.firstTime or 0,
@@ -714,6 +789,66 @@ local function CopyOtherEntry(src)
         unread = src.unread == true,
         isOther = true,
     }
+end
+
+local function CopyArchiveEntry(src, archivedAt, wasIgnored)
+    local isOther = src.isOther == true
+    local copy = isOther and CopyOtherEntry(src) or CopyInboxEntry(src)
+    if type(src.locals) == "string" and src.locals ~= "" then copy.locals = src.locals end
+    copy.archivedAt = tonumber(archivedAt) or tonumber(src.archivedAt) or time()
+    copy.wasIgnored = wasIgnored == true or src.wasIgnored == true
+    copy.unread = false
+
+    return copy
+end
+
+local function PruneDevArchive()
+    if type(reg.devArchive) ~= "table" then
+        reg.devArchive = {}
+        return
+    end
+
+    local cutoff = time() - ARCHIVE_TTL
+    local keys = {}
+    for h, entry in pairs(reg.devArchive) do
+        local ts = type(entry) == "table" and (tonumber(entry.archivedAt) or tonumber(entry.lastTime) or 0) or 0
+        if type(entry) ~= "table" or ts < cutoff then
+            reg.devArchive[h] = nil
+        else
+            tinsert(keys, h)
+        end
+    end
+
+    if #keys <= LIMITS.maxDevArchive then return end
+    table.sort(keys, function(a, b)
+        local ea, eb = reg.devArchive[a], reg.devArchive[b]
+
+        return (ea and ea.archivedAt or 0) > (eb and eb.archivedAt or 0)
+    end)
+
+    for i = LIMITS.maxDevArchive + 1, #keys do
+        reg.devArchive[keys[i]] = nil
+    end
+end
+
+local function ArchiveDevEntry(entry, wasIgnored)
+    if type(entry) ~= "table" or type(entry.hash) ~= "string" or entry.hash == "" then return end
+    if not reg.IsDeveloperUnlocked() then return end
+    local now = time()
+    local cur = reg.devArchive[entry.hash]
+    local copy = CopyArchiveEntry(entry, now, wasIgnored)
+    if cur ~= nil then
+        copy.firstTime = (cur.firstTime and cur.firstTime > 0 and copy.firstTime and copy.firstTime > 0) and math.min(cur.firstTime, copy.firstTime) or (copy.firstTime or cur.firstTime or 0)
+        copy.lastTime = math.max(cur.lastTime or 0, copy.lastTime or 0)
+        if copy.isOther then
+            copy.count = math.max(cur.count or 1, copy.count or 1)
+        else
+            copy.totalCount = math.max(cur.totalCount or 1, copy.totalCount or 1)
+            copy.players = math.max(cur.players or 1, copy.players or 1)
+        end
+    end
+
+    reg.devArchive[entry.hash] = copy
 end
 
 local function PruneDevOther()
@@ -842,9 +977,13 @@ function reg.SaveDB()
     PruneTimestampMap(reg.devIgnored, LIMITS.maxIgnoredHashes)
     PruneInbox(reg.devInbox, LIMITS.maxInbox)
     PruneDevOther()
+    PruneDevArchive()
     PruneLocalErrors()
+    local isDev = reg.IsDeveloperUnlocked()
+    if not isDev then reg.devArchive = {} end
     local hasInbox = HasAnyEntry(reg.devInbox)
     local hasOther = HasAnyEntry(reg.devOther)
+    local hasArchive = isDev and HasAnyEntry(reg.devArchive)
     local hasIgnored = HasAnyEntry(reg.devIgnored)
     local hasLocal = HasAnyEntry(reg.byHash)
     local hasSent = HasAnyEntry(reg.sentHashes)
@@ -922,6 +1061,15 @@ function reg.SaveDB()
                 store.devOther = nil
             end
 
+            if hasArchive then
+                store.devArchive = {}
+                for h, entry in pairs(reg.devArchive) do
+                    store.devArchive[h] = CopyArchiveEntry(entry)
+                end
+            else
+                store.devArchive = nil
+            end
+
             if hasLocal then
                 store.localErrors = {}
                 for h, entry in pairs(reg.byHash) do
@@ -936,6 +1084,7 @@ function reg.SaveDB()
             store.ignored = nil
             store.inbox = nil
             store.devOther = nil
+            store.devArchive = nil
             store.localErrors = nil
         end
     end
@@ -975,6 +1124,7 @@ local function MergeStoreInbox(store)
     if type(store.inbox) ~= "table" then return end
     for h, entry in pairs(store.inbox) do
         if type(h) == "string" and type(entry) == "table" and not reg.devIgnored[h] then
+            RecordKnownVersion(entry.addon, entry.version)
             local cur = reg.devInbox[h]
             if cur == nil or (entry.lastTime or 0) > (cur.lastTime or 0) then
                 reg.devInbox[h] = CopyInboxEntry(entry)
@@ -1001,6 +1151,26 @@ local function MergeStoreDevOther(store)
     end
 
     PruneDevOther()
+end
+
+local function MergeStoreDevArchive(store)
+    if type(store.devArchive) ~= "table" then return end
+    local cutoff = time() - ARCHIVE_TTL
+    for h, entry in pairs(store.devArchive) do
+        if type(h) == "string" and type(entry) == "table" then
+            local ts = tonumber(entry.archivedAt) or tonumber(entry.lastTime) or 0
+            if ts >= cutoff then
+                local cur = reg.devArchive[h]
+                if cur == nil or ts > (cur.archivedAt or 0) then
+                    local copy = CopyArchiveEntry(entry, ts, entry.wasIgnored)
+                    copy.hash = h
+                    reg.devArchive[h] = copy
+                end
+            end
+        end
+    end
+
+    PruneDevArchive()
 end
 
 local function MergeStoreWinPos(store)
@@ -1074,15 +1244,26 @@ function reg.LoadDB()
             end
 
             MergeStoreWinPos(store)
+        end
+    end
+
+    local isDev = reg.IsDeveloperUnlocked()
+    for i = 1, #dbs do
+        local store = dbs[i].D4ERRORS
+        if type(store) == "table" then
             MergeStoreInbox(store)
             MergeStoreDevOther(store)
+            if isDev then MergeStoreDevArchive(store) end
             MergeStoreLocalErrors(store)
         end
     end
 
-    if reg.IsDeveloperUnlocked() then
+    if isDev then
+        PruneDevArchive()
         reg.ignoredRaw = {}
         reg.ignoredRawCount = 0
+    else
+        reg.devArchive = {}
     end
 
     for h, entry in pairs(reg.byHash) do
@@ -1686,6 +1867,8 @@ local function HandleHavePacket(sender, hash, addon, ver, flavor, countStr)
         return
     end
 
+    local raised = RecordKnownVersion(addon, ver)
+    if raised then reg.NotifyUI() end
     if reg.GetSetting("D4ERRORS_DEV_LATEST_ONLY") and not reg.IsCurrentAddonVersion(addon, ver) then
         return
     end
@@ -1840,6 +2023,7 @@ local function HandleDataPacket(sender, hash, idxStr, totalStr, chunk)
     if msg == nil then return end
     local pending = reg.pendingNeeds[hash]
     reg.pendingNeeds[hash] = nil
+    if pending then RecordKnownVersion(pending.addon, pending.version) end
     if pending and reg.GetSetting("D4ERRORS_DEV_LATEST_ONLY") and not reg.IsCurrentAddonVersion(pending.addon, pending.version) then
         return
     end
@@ -2201,6 +2385,8 @@ end
 
 function reg.RemoveDevOther(hash)
     if type(hash) ~= "string" then return end
+    local prev = reg.devOther[hash]
+    if prev ~= nil then ArchiveDevEntry(prev, false) end
     reg.devOther[hash] = nil
     local rawCount = 0
     for rawKey, entry in pairs(reg.devOtherRaw) do
@@ -2223,10 +2409,67 @@ function reg.IgnoreDevError(hash)
         return
     end
 
+    local prev = reg.devInbox[hash]
+    if prev ~= nil then ArchiveDevEntry(prev, true) end
     reg.devIgnored[hash] = time()
     reg.devInbox[hash] = nil
     reg.SaveDB()
     reg.NotifyUI()
+end
+
+function reg.GetDevArchiveEntries()
+    if not reg.IsDeveloperUnlocked() then return {} end
+    PruneDevArchive()
+    local list = {}
+    for _, entry in pairs(reg.devArchive) do
+        tinsert(list, entry)
+    end
+
+    table.sort(list, function(a, b)
+        if (a.archivedAt or 0) ~= (b.archivedAt or 0) then
+            return (a.archivedAt or 0) > (b.archivedAt or 0)
+        end
+
+        return (a.lastTime or 0) > (b.lastTime or 0)
+    end)
+
+    return list
+end
+
+function reg.RestoreArchivedDevError(hash)
+    if type(hash) ~= "string" or not reg.IsDeveloperUnlocked() then return false end
+    local entry = reg.devArchive[hash]
+    if entry == nil then return false end
+    reg.devArchive[hash] = nil
+    if entry.isOther then
+        local copy = CopyOtherEntry(entry)
+        copy.hash = hash
+        copy.unread = false
+        copy.thisSession = false
+        reg.devOther[hash] = copy
+    else
+        reg.devIgnored[hash] = nil
+        local copy = CopyInboxEntry(entry)
+        copy.hash = hash
+        copy.unread = false
+        reg.devInbox[hash] = copy
+    end
+
+    reg.SaveDB()
+    reg.NotifyUI(true)
+
+    return true
+end
+
+function reg.ClearDevArchive(hash)
+    if type(hash) == "string" then
+        reg.devArchive[hash] = nil
+    else
+        reg.devArchive = {}
+    end
+
+    reg.SaveDB()
+    reg.NotifyUI(true)
 end
 
 function reg.MarkAllDevRead()
@@ -2252,15 +2495,36 @@ function reg.MarkAllDevRead()
 end
 
 function reg.ClearDevInbox(addonName)
-    if addonName == OTHER_TAB_ID then
+    if addonName == ARCHIVE_TAB_ID then
+        reg.ClearDevArchive(nil)
+
+        return
+    elseif addonName == OTHER_TAB_ID then
+        for _, entry in pairs(reg.devOther) do
+            ArchiveDevEntry(entry, false)
+        end
+
         reg.devOther = {}
         reg.devOtherRaw = {}
         reg.devOtherRawCount = 0
     elseif addonName then
         for h, entry in pairs(reg.devInbox) do
-            if entry.addon == addonName then reg.devInbox[h] = nil end
+            if (entry.addon or "Unknown") == addonName then
+                ArchiveDevEntry(entry, false)
+                reg.devInbox[h] = nil
+                reg.sentHashes[h] = nil
+                if reg.byHash[h] ~= nil then reg.byHash[h].sent = false end
+            end
         end
     else
+        for _, entry in pairs(reg.devInbox) do
+            ArchiveDevEntry(entry, false)
+        end
+
+        for _, entry in pairs(reg.devOther) do
+            ArchiveDevEntry(entry, false)
+        end
+
         reg.devInbox = {}
         reg.devOther = {}
         reg.devOtherRaw = {}
@@ -2272,7 +2536,7 @@ function reg.ClearDevInbox(addonName)
     end
 
     reg.SaveDB()
-    reg.NotifyUI()
+    reg.NotifyUI(true)
     reg.UpdateChannelMembership()
 end
 

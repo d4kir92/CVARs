@@ -74,6 +74,7 @@ function D4:SetVersion(icon, ver)
     local entry = {
         name = AddonName,
         version = ver,
+        highestVersion = ver,
         icon = icon,
         foundHigher = false,
         prefix = pre,
@@ -140,15 +141,19 @@ function D4:CheckVersion(name, ver)
     if not IsPlainVersion(ver) then return false end
     local key = string.lower(name)
     local entry = D4.VersionTab[key] or reg.byLower[key]
-    if entry == nil or entry.foundHigher then return false end
-    if ver == entry.version then return false end
+    if entry == nil then return false end
+    local baseVer = entry.highestVersion or entry.version
+    if ver == baseVer then return false end
     local ov1, ov2, ov3 = string.split(".", ver)
-    local cv1, cv2, cv3 = string.split(".", entry.version or "0.0.0")
+    local cv1, cv2, cv3 = string.split(".", baseVer or "0.0.0")
     local higher = D4:IsHigherVersion(ov1, ov2, ov3, cv1, cv2, cv3)
     if higher then
-        entry.foundHigher = true
-        local ownerD4 = entry.d4 or D4
-        ownerD4:MSG(string.format("New Version available (v%s -> v%s)", entry.version, ver))
+        entry.highestVersion = ver
+        if not entry.foundHigher then
+            entry.foundHigher = true
+            local ownerD4 = entry.d4 or D4
+            ownerD4:MSG(string.format("New Version available (v%s -> v%s)", entry.version, ver))
+        end
     end
 end
 
@@ -199,11 +204,9 @@ local function HandleIncomingVersion(channel, pref, name, ver, isBatch)
     if entry and (isBatch or entry.prefix == pref) and IsPlainVersion(ver) then
         if ver == entry.version then
             reg.heardChannel[channel .. ":" .. key] = true
-        elseif not entry.foundHigher then
+        else
             (entry.d4 or D4):CheckVersion(name, ver)
             if entry.foundHigher then reg.heardChannel[channel .. ":" .. key] = true end
-        else
-            reg.heardChannel[channel .. ":" .. key] = true
         end
     end
 end
@@ -217,24 +220,28 @@ local function SortVersionEntries()
     end
 end
 
+local MAX_LOCKDOWN_RETRIES = 4
 local PumpBroadcast
 PumpBroadcast = function()
     if #reg.broadcastQueue == 0 then
         reg.pendingBroadcast = false
+        reg.lockdownRetries = 0
         return
     end
 
     if not CanSendVersion() then
-        if InCombatLockdown and InCombatLockdown() then
-            reg.pendingBroadcast = true
-            return
+        reg.pendingBroadcast = true
+        if InCombatLockdown and InCombatLockdown() then return end
+        reg.lockdownRetries = (reg.lockdownRetries or 0) + 1
+        if reg.lockdownRetries <= MAX_LOCKDOWN_RETRIES and C_Timer and C_Timer.After then
+            C_Timer.After(15, PumpBroadcast)
         end
 
-        if C_Timer and C_Timer.After then C_Timer.After(5, PumpBroadcast) end
         return
     end
 
     reg.pendingBroadcast = false
+    reg.lockdownRetries = 0
 
     local chatType = GetBroadcastChannel()
     if chatType == nil then
@@ -285,11 +292,19 @@ end
 D4:RegisterEvent(f, "PLAYER_ENTERING_WORLD")
 D4:RegisterEvent(f, "PLAYER_REGEN_ENABLED")
 D4:RegisterEvent(f, "PLAYER_REGEN_DISABLED")
+pcall(D4.RegisterEvent, D4, f, "ADDON_RESTRICTION_STATE_CHANGED")
 D4:OnEvent(f, function(_, event, ...)
     if event == "PLAYER_REGEN_ENABLED" then
         if reg.broadcastStarted then SetChatListening(true) end
         if reg.pendingBroadcast and #reg.broadcastQueue > 0 then
             reg.pendingBroadcast = false
+            reg.lockdownRetries = 0
+            PumpBroadcast()
+        end
+    elseif event == "ADDON_RESTRICTION_STATE_CHANGED" then
+        if reg.pendingBroadcast and #reg.broadcastQueue > 0 and CanSendVersion() then
+            reg.pendingBroadcast = false
+            reg.lockdownRetries = 0
             PumpBroadcast()
         end
     elseif event == "PLAYER_REGEN_DISABLED" then
