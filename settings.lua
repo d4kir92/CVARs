@@ -1,120 +1,24 @@
 local _, CVARs = ...
--- https://wowpedia.fandom.com/wiki/Console_variables
 CVARs:SetAddonOutput()
 local cvars_settings = nil
-local DEFAULT_WIDTH = 520
-local DEFAULT_HEIGHT = 520
+local DEFAULT_WIDTH = 700
+local DEFAULT_HEIGHT = 560
 local CATEGORY_ORDER = {GAME = 1, GRAPHICS = 2, CVARS = 3}
+local CATEGORY_META = {
+    ["GAME"] = {
+        ["icon"] = "Interface\\Icons\\INV_Misc_Gear_01",
+        ["section"] = "LID_NAV_SYSTEM"
+    },
+    ["GRAPHICS"] = {
+        ["icon"] = "Interface\\Icons\\INV_Misc_Gem_Diamond_02",
+        ["section"] = "LID_NAV_DISPLAY"
+    },
+    ["CVARS"] = {
+        ["icon"] = "Interface\\Icons\\INV_Misc_Wrench_01",
+        ["section"] = "LID_NAV_SYSTEM"
+    }
+}
 local ADDED = "2026-12-02"
-local LANGUAGES = {{"English", "enUS"}, {"Deutsch", "deDE"}, {"Español (España)", "esES"}, {"Español (México)", "esMX"}, {"Français", "frFR"}, {"Italiano", "itIT"}, {"한국어", "koKR"}, {"Português (Brasil)", "ptBR"}, {"Русский", "ruRU"}, {"简体中文", "zhCN"}, {"繁體中文", "zhTW"}}
-local languageNames = {}
-for _, info in ipairs(LANGUAGES) do
-    languageNames[info[2]] = info[1]
-end
-
-local dynamicLabels = {}
-function CVARs:GetLanguage()
-    local lang = type(CVTAB) == "table" and CVTAB["LANGUAGE"] or nil
-    if lang ~= nil and languageNames[lang] ~= nil then return lang end
-    if languageNames[GetLocale()] ~= nil then return GetLocale() end
-
-    return "enUS"
-end
-
-CVARs.LibTrans = CVARs.Trans
-function CVARs:Trans(key, lang, ...)
-    return CVARs.LibTrans(self, key, lang or CVARs:GetLanguage(), ...)
-end
-
-function CVARs:SetLanguage(lang)
-    if languageNames[lang] == nil or lang == CVARs:GetLanguage() then return end
-    CVTAB = CVTAB or {}
-    if lang == GetLocale() then
-        CVTAB["LANGUAGE"] = nil
-    else
-        CVTAB["LANGUAGE"] = lang
-    end
-
-    CVARs:RefreshLanguage()
-end
-
-function CVARs:RefreshLanguage()
-    if cvars_settings ~= nil then
-        for _, entry in ipairs(dynamicLabels) do
-            entry.tab.label = entry.func()
-        end
-
-        cvars_settings:RefreshLanguage()
-        if cvars_settings.cvarsRefreshLanguageButton then cvars_settings.cvarsRefreshLanguageButton() end
-    end
-
-    if CVARs.WhatsNew then CVARs.WhatsNew:RefreshLanguage() end
-end
-
-local function LanguageMenu(_, root)
-    root:CreateTitle(CVARs:Trans("LID_LANGUAGE"))
-    for _, info in ipairs(LANGUAGES) do
-        local lang = info[2]
-        root:CreateRadio(format("%s (%s)", info[1], lang), function() return CVARs:GetLanguage() == lang end, function() CVARs:SetLanguage(lang) end)
-    end
-end
-
-function CVARs:AddLanguageButton(win)
-    local parent = win.titleBar or win
-    local button
-    if CVARs:GetWoWBuild() == "RETAIL" and CVARs:CheckTemplates("WowStyle1DropdownTemplate") then
-        button = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
-        button:SetScale(0.8)
-        button:SetSize(162.5, 25)
-        button:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, -1.25)
-        button:SetSelectionText(function() return languageNames[CVARs:GetLanguage()] end)
-        button:SetTooltip(function(tooltip) tooltip:SetText(CVARs:Trans("LID_LANGUAGE")) end)
-        button:SetupMenu(LanguageMenu)
-    else
-        button = CVARs:CreateButton(nil, parent)
-        button:SetSize(130, 20)
-        button:SetPoint("TOPLEFT", parent, "TOPLEFT", 7, -2)
-        button.Arrow = button:CreateTexture(nil, "OVERLAY")
-        button.Arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
-        button.Arrow:SetSize(16, 16)
-        button.Arrow:SetPoint("RIGHT", button, "RIGHT", -2, 0)
-        button:SetScript(
-            "OnClick",
-            function(sel)
-                if MenuUtil and MenuUtil.CreateContextMenu then
-                    MenuUtil.CreateContextMenu(sel, LanguageMenu)
-                else
-                    local current = 1
-                    for index, info in ipairs(LANGUAGES) do
-                        if info[2] == CVARs:GetLanguage() then current = index end
-                    end
-
-                    CVARs:SetLanguage(LANGUAGES[current % #LANGUAGES + 1][2])
-                end
-            end
-        )
-
-        button:SetScript(
-            "OnEnter",
-            function(sel)
-                GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
-                GameTooltip:SetText(CVARs:Trans("LID_LANGUAGE"))
-                GameTooltip:Show()
-            end
-        )
-
-        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end
-
-    local function RefreshButton()
-        button:SetText(languageNames[CVARs:GetLanguage()])
-    end
-
-    RefreshButton()
-    win.Language = button
-
-    return RefreshButton
-end
 
 local function CleanLabel(text)
     if text == nil then return "" end
@@ -145,6 +49,13 @@ local function ValueText(checked)
     if checked then return CVARs:Trans("LID_TRUE") end
 
     return CVARs:Trans("LID_FALSE")
+end
+
+local function BuildSliderLabel(name)
+    local label = CVARs:Trans("LID_SETVALUETO")
+    local default = CVTAB and CVTAB["Default"] and CVTAB["Default"]["DEFAULTVALUE"] and CVTAB["Default"]["DEFAULTVALUE"][name]
+    if default ~= nil then label = format("%s (%s: %s)", label, CVARs:Trans("LID_DEFAULT"), tostring(default)) end
+    return label
 end
 
 local function Msg(name, set, value)
@@ -188,20 +99,21 @@ local function SetCollapsed(key, collapsed)
     end
 end
 
-local function AddDynamicLabel(tab, func)
-    tab.label = func()
-    tinsert(dynamicLabels, {tab = tab, func = func})
-
-    return tab
-end
-
 local function AddCVarCategory(name, level)
-    cvars_settings:AddCategory(AddDynamicLabel({
+    local header = cvars_settings:AddCategory({
+        ["label"] = CVarLabel(name),
         ["key"] = name,
         ["search"] = name,
         ["added"] = CVARs.CVarAdded[name],
-        ["level"] = level or 2
-    }, function() return CVarLabel(name) end))
+        ["level"] = level or 2,
+        ["hideInNav"] = true
+    })
+
+    function header:UpdateLabel()
+        local text = CVarLabel(name)
+        self.Label:SetText(text)
+        CVARs.UI:SetLabel(self.element, text)
+    end
 end
 
 local function GetVirtualParent(name)
@@ -209,33 +121,6 @@ local function GetVirtualParent(name)
         for index, member in ipairs(members) do
             if member == name then return parent, index end
         end
-    end
-end
-
-local function IndentOne(frame)
-    if frame == nil then return end
-    if frame.uiElement == nil then return end
-    frame.uiElement.depth = frame.uiElement.depth + 1
-end
-
-local function SetCheckboxEnabled(cb, enabled)
-    if cb == nil then return end
-    cb:SetEnabled(enabled)
-    if enabled then
-        cb:SetAlpha(1)
-    else
-        cb:SetAlpha(0.5)
-    end
-end
-
-local function SetSliderEnabled(holder, enabled)
-    if holder == nil then return end
-    if enabled then
-        holder.slider:Enable()
-        holder:SetAlpha(1)
-    else
-        holder.slider:Disable()
-        holder:SetAlpha(0.5)
     end
 end
 
@@ -275,23 +160,35 @@ function CVARs:InitSettings()
     CVTAB["Default"]["VSTE"] = CVTAB["Default"]["VSTE"] or {}
     CVTAB["Default"]["DEFAULTVALUE"] = CVTAB["Default"]["DEFAULTVALUE"] or {}
     if CVTAB["MMBTN"] == nil then CVTAB["MMBTN"] = CVARs:GetWoWBuild() ~= "RETAIL" end
+    CVARs:InitLanguage({
+        ["getDB"] = function() return CVTAB end,
+        ["key"] = "LANGUAGE"
+    })
+    CVARs:InitAddonDesign({
+        ["getDB"] = function() return CVTAB end,
+        ["key"] = "DESIGN",
+        ["default"] = "modern"
+    })
     CVTAB["WHATSNEW"] = CVTAB["WHATSNEW"] or {}
     CVARs.WhatsNew = CVARs:CreateUIWhatsNew({
         ["name"] = "CVARsWhatsNew",
         ["title"] = format("|T%s:16:16:0:0|t CVARs v%s", CVARs:GetAddonIcon(), CVARs:GetVersion()),
         ["db"] = CVTAB["WHATSNEW"],
         ["since"] = ADDED,
-        ["getSettings"] = function() return cvars_settings end,
-        ["addLanguageButton"] = function(win) return CVARs:AddLanguageButton(win) end
+        ["getSettings"] = function() return cvars_settings end
     })
+    local savedWidth = CVARs:GV(CVTAB, "WINDOWWIDTH", DEFAULT_WIDTH)
+    if savedWidth < 580 then savedWidth = DEFAULT_WIDTH end
     cvars_settings = CVARs:CreateUIWindow({
         ["name"] = "CVARsSettings",
         ["pTab"] = {"CENTER"},
-        ["width"] = CVARs:GV(CVTAB, "WINDOWWIDTH", DEFAULT_WIDTH),
+        ["width"] = savedWidth,
         ["height"] = CVARs:GV(CVTAB, "WINDOWHEIGHT", DEFAULT_HEIGHT),
-        ["minWidth"] = 520,
-        ["navigation"] = true,
-        ["minHeight"] = 240,
+        ["minWidth"] = 580,
+        ["minHeight"] = 300,
+        ["navigation"] = "pages",
+        ["navWidth"] = 192,
+        ["design"] = CVARs:GetDesign(),
         ["onResize"] = function(width, height)
             CVARs:SV(CVTAB, "WINDOWWIDTH", width)
             CVARs:SV(CVTAB, "WINDOWHEIGHT", height)
@@ -301,38 +198,8 @@ function CVARs:InitSettings()
         ["title"] = format("|T%s:16:16:0:0|t CVARs v%s", CVARs:GetAddonIcon(), CVARs:GetVersion())
     })
 
-    cvars_settings.cvarsRefreshLanguageButton = CVARs:AddLanguageButton(cvars_settings)
     cvars_settings:SuspendLayout()
     cvars_settings:AddSearch()
-    cvars_settings:AddCategory({
-        ["label"] = "LID_GENERAL",
-        ["key"] = "GENERAL",
-        ["search"] = "GENERAL"
-    })
-
-    cvars_settings:AddCheckbox({
-        ["label"] = "LID_MMBTN",
-        ["search"] = "MMBTN",
-        ["value"] = CVTAB["MMBTN"],
-        ["func"] = function(value)
-            CVTAB["MMBTN"] = value
-            if CVTAB["MMBTN"] then
-                CVARs:ShowMMBtn("CVARs")
-            else
-                CVARs:HideMMBtn("CVARs")
-            end
-        end
-    })
-
-    CVARs.WhatsNew:AddSettingsCheckbox(cvars_settings, ADDED)
-    if CVARs:IsQuestSparkleSupported() then
-        cvars_settings:AddCheckbox({
-            ["label"] = "LID_QUESTSPARKLE",
-            ["search"] = "QUESTSPARKLE",
-            ["value"] = CVTAB["QUESTSPARKLE"] == true,
-            ["func"] = function(value) CVARs:SetQuestSparkle(value) end
-        })
-    end
 
     local cvarsSorted = {}
     for name in pairs(CVTAB["Default"]["SETCVARS"]) do
@@ -376,10 +243,14 @@ function CVARs:InitSettings()
         if currentCategory ~= entry.category then
             currentCategory = entry.category
             currentGroup = nil
+            local meta = CATEGORY_META[currentCategory] or CATEGORY_META["CVARS"]
             cvars_settings:AddCategory({
                 ["label"] = currentCategory == "CVARS" and "LID_CVARs" or "LID_" .. currentCategory,
                 ["key"] = currentCategory,
-                ["search"] = currentCategory
+                ["search"] = currentCategory,
+                ["level"] = 1,
+                ["navIcon"] = meta.icon,
+                ["navSection"] = meta.section
             })
         end
         if entry.group and currentGroup ~= entry.group then
@@ -394,10 +265,9 @@ function CVARs:InitSettings()
 
         if not entry.slider then
             local set = CVTAB["Default"]["SETCVARS"][name]
-            local valueBox = nil
             AddCVarCategory(name, (entry.group and 3 or 2) + (entry.parent and 1 or 0))
-            AddSetCVarCheckbox(name, "SETCVARS", set, function(checked) SetCheckboxEnabled(valueBox, checked) end)
-            valueBox = cvars_settings:AddCheckbox({
+            local setCb = AddSetCVarCheckbox(name, "SETCVARS", set, function() cvars_settings:UpdateDependencies() end)
+            local valueBox = cvars_settings:AddCheckbox({
                 ["search"] = name,
                 ["added"] = CVARs.CVarAdded[name],
                 ["value"] = CVTAB["Default"]["CVARSDB"][name] == 1,
@@ -413,21 +283,17 @@ function CVARs:InitSettings()
                 end
             })
 
-            IndentOne(valueBox)
-            SetCheckboxEnabled(valueBox, set == 1)
+            cvars_settings:AddDependency(valueBox, function() return CVTAB["Default"]["SETCVARS"][name] == 1 end, 1)
+            cvars_settings:AddRequirement(valueBox, setCb)
         else
             local set = CVTAB["Default"]["SETCVARSSLIDER"][name]
             local value = CVTAB["Default"]["CVARSDBSLIDER"][name]
             if set == nil then set = 1 end
             if value == nil then value = 1 end
-            local label = CVARs:Trans("LID_SETVALUETO")
-            local default = CVTAB["Default"]["DEFAULTVALUE"][name]
-            if default ~= nil then label = format("%s (%s: %s)", label, CVARs:Trans("LID_DEFAULT"), default) end
-            local valueSlider = nil
             AddCVarCategory(name, (entry.group and 3 or 2) + (entry.parent and 1 or 0))
-            AddSetCVarCheckbox(name, "SETCVARSSLIDER", set, function(checked) SetSliderEnabled(valueSlider, checked) end)
-            valueSlider = cvars_settings:AddSlider({
-                ["label"] = label,
+            local setCb = AddSetCVarCheckbox(name, "SETCVARSSLIDER", set, function() cvars_settings:UpdateDependencies() end)
+            local sliderTab = {
+                ["label"] = BuildSliderLabel(name),
                 ["search"] = name,
                 ["value"] = value,
                 ["min"] = CVTAB["Default"]["VMIN"][name] or 0,
@@ -440,15 +306,58 @@ function CVARs:InitSettings()
                         CVARs:CVARMsgSlider(name)
                     end
                 end
-            })
+            }
+            local valueSlider = cvars_settings:AddSlider(sliderTab)
+            local origUpdateLabel = valueSlider.UpdateLabel
+            function valueSlider:UpdateLabel()
+                sliderTab.label = BuildSliderLabel(name)
+                if origUpdateLabel then origUpdateLabel(self) end
+            end
 
-            IndentOne(valueSlider)
-            SetSliderEnabled(valueSlider, set == 1)
+            cvars_settings:AddDependency(valueSlider, function() return CVTAB["Default"]["SETCVARSSLIDER"][name] == 1 end, 1)
+            cvars_settings:AddRequirement(valueSlider, setCb)
         end
     end
 
+    cvars_settings:AddCategory({
+        ["label"] = "LID_GENERAL",
+        ["key"] = "GENERAL",
+        ["search"] = "GENERAL",
+        ["level"] = 1,
+        ["navIcon"] = "Interface\\Icons\\Trade_Engineering",
+        ["navSection"] = "LID_NAV_ADDON"
+    })
+
+    cvars_settings:AddAddonGeneralSettings({
+        ["getDB"] = function() return CVTAB end,
+        ["mmBtnName"] = "CVARs",
+        ["mmBtnKey"] = "MMBTN",
+        ["mmBtnDefault"] = CVARs:GetWoWBuild() ~= "RETAIL",
+        ["compKey"] = "ADDONCOMPARTMENT",
+        ["designAdded"] = "2026-12-28",
+        ["compAdded"] = "2026-12-28",
+        ["whatsNew"] = CVARs.WhatsNew,
+        ["whatsNewAdded"] = ADDED
+    })
+
+    if CVARs:IsQuestSparkleSupported() then
+        cvars_settings:AddCheckbox({
+            ["label"] = "LID_QUESTSPARKLE",
+            ["search"] = "QUESTSPARKLE",
+            ["value"] = CVTAB["QUESTSPARKLE"] == true,
+            ["func"] = function(value) CVARs:SetQuestSparkle(value) end
+        })
+    end
+
+    cvars_settings:UpdateDependencies()
     cvars_settings:ResumeLayout()
-    C_Timer.After(2, function() CVARs.WhatsNew:ShowIfNew() end)
+    if C_Timer and C_Timer.After then
+        C_Timer.After(2, function()
+            if not InCombatLockdown() and CVARs.WhatsNew then CVARs.WhatsNew:ShowIfNew() end
+        end)
+    elseif not InCombatLockdown() and CVARs.WhatsNew then
+        CVARs.WhatsNew:ShowIfNew()
+    end
 end
 
 function CVARs:ToggleSettings()
@@ -463,12 +372,14 @@ function CVARs:InitMinimapButton()
         ["name"] = "CVARs",
         ["icon"] = CVARs:GetAddonIcon(),
         ["dbtab"] = CVTAB,
-        ["vTT"] = {{format("|T%s:16:16:0:0|t CVARs", CVARs:GetAddonIcon()),"v" .. CVARs:GetVersion()}, {CVARs:Trans("LID_LEFTCLICK"), CVARs:Trans("LID_OPENSETTINGS")}, {CVARs:Trans("LID_RIGHTCLICK"), CVARs:Trans("LID_OPENSETTINGS")}, {CVARs:Trans("LID_SHIFTRIGHTCLICK"), CVARs:Trans("LID_HIDEMINIMAPBUTTON")}},
+        ["addoncompEnabled"] = CVTAB["ADDONCOMPARTMENT"] ~= false,
+        ["vTT"] = {{format("|T%s:16:16:0:0|t CVARs", CVARs:GetAddonIcon()), "v" .. CVARs:GetVersion()}, {CVARs:Trans("LID_LEFTCLICK"), CVARs:Trans("LID_OPENSETTINGS")}, {CVARs:Trans("LID_RIGHTCLICK"), CVARs:Trans("LID_OPENSETTINGS")}, {CVARs:Trans("LID_SHIFTRIGHTCLICK"), CVARs:Trans("LID_HIDEMINIMAPBUTTON")}},
         ["funcL"] = function() CVARs:ToggleSettings() end,
         ["funcR"] = function() CVARs:ToggleSettings() end,
         ["funcSR"] = function()
             CVTAB["MMBTN"] = false
             CVARs:HideMMBtn("CVARs")
+            if cvars_settings then cvars_settings:SyncMMBtn("CVARs", false) end
         end,
         ["dbkey"] = "MMBTN"
     })
